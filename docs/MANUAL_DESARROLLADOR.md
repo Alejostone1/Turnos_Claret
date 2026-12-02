@@ -1,5 +1,5 @@
 # Manual del desarrollador
-## Control de Turnos y Horas Extras · Versión 10
+## Control de Turnos y Horas Extras · Versión 11
 
 Referencia técnica para mantener, probar y desplegar el sistema. Para el uso diario, ver el **Manual de usuario** (`archivos/instructivo.md`, visible dentro de la aplicación).
 
@@ -11,9 +11,11 @@ Aplicación **100 % frontend**, sin servidor ni base de datos:
 
 | Archivo | Rol |
 |---|---|
-| `INICIO_TURNOS.html` | Vista única con las secciones: configuración, programación, resultados, configuración del sistema y manual. Incluye los modales (empleado, turno, contraseña). |
+| `INICIO_TURNOS.html` | Vista única con las secciones: configuración, programación, resultados, configuración del sistema, empleados guardados, períodos cerrados y manual. Incluye los modales (empleado, turno, contraseña, concepto, elegir empleados, copiar turnos). |
 | `index.html` | Redirige a `INICIO_TURNOS.html` (entrada de Vercel). |
-| `archivos/TURNOS.js` | Clase `SistemaTurnosMejorado`: interfaz, motor de cálculo, persistencia y exportación. |
+| `archivos/TURNOS.js` | Núcleo de la clase `SistemaTurnosMejorado`: constructor, configuración, interfaz de programación y eventos. Define `static incorporar(Modulo)`. |
+| `archivos/modulos/*.js` | Métodos de la misma clase, separados por tema (ver 1.1). Cada archivo declara una clase y la une con `SistemaTurnosMejorado.incorporar()`. |
+| `archivos/vendor/` | Librerías incluidas (sin internet). |
 | `archivos/TURNOS.css` | Estilos. El bloque `v6 — Tema táctil` al final define el tema actual (tokens `--t-*`, superficies elevadas, controles hundidos, botones tipo tecla) y sobrescribe estilos anteriores. |
 | `archivos/instructivo.md` | Manual de usuario (Markdown). |
 | `archivos/instructivo.js` | El mismo manual en Base64 (`window.INSTRUCTIVO_B64`) para abrirlo desde `file://` sin bloqueos de CORS. |
@@ -21,12 +23,33 @@ Aplicación **100 % frontend**, sin servidor ni base de datos:
 | `archivos/main.js`, `preload.js`, `package.json` | Versión de escritorio con Electron (opcional). |
 | `test/*.js` | Pruebas automáticas en Node.js. |
 
-Librerías externas por CDN, con versión fija:
+### 1.1 Módulos
+
+Se cargan en este orden (en el navegador, con `<script defer>` después de `TURNOS.js`; en Node, desde el final de `TURNOS.js`):
+
+| Módulo | Contenido |
+|---|---|
+| `festivos.js` | Festivos de Colombia calculados para cualquier año (Ley 51 de 1983, Ley Emiliani, Pascua). |
+| `motor.js` | Alimentación, conceptos, tope semanal, clasificación de horas, resúmenes y liquidación. |
+| `vigencias.js` | Porcentajes por fecha (`porcentajesEn(fecha)`, cambios programados). |
+| `config_sistema.js` | Pantalla y borrador de Configuración del sistema. |
+| `resultados.js` | Pantalla de resultados. |
+| `persistencia.js` | Programación guardada en el navegador. |
+| `excel.js` | Libro de Excel y sus hojas. |
+| `empleados.js` | Empleados guardados, carga desde Excel, copia de turnos. |
+| `historial.js` | Cierre de períodos, historial, resumen en pesos. |
+| `respaldo.js` | Respaldo, restauración y recordatorio. |
+
+Para agregar un tema nuevo: cree `archivos/modulos/<nombre>.js` con el mismo envoltorio, agréguelo a la lista de `TURNOS.js` (Node) y a `INICIO_TURNOS.html`.
+
+Librerías incluidas en `archivos/vendor/`, con versión fija:
 
 | Librería | Uso |
 |---|---|
 | `xlsx-js-style@1.2.0` | Generación del Excel con estilos (compatible con SheetJS 0.18.5; expone `XLSX`). |
 | `marked@12.0.2` | Renderiza el manual en Markdown. |
+
+Archivos: `vendor/xlsx-js-style-1.2.0.bundle.js` y `vendor/marked-12.0.2.min.js` (descargados de cdn.jsdelivr.net, sin cambios).
 | Google Fonts | Bricolage Grotesque (títulos), IBM Plex Sans (texto), IBM Plex Mono (horas, fechas y cifras). Sin internet se usan fuentes del sistema. |
 
 La instancia queda disponible como `window.sistemaTurnos` para soporte y pruebas.
@@ -47,8 +70,8 @@ La instancia queda disponible como `window.sistemaTurnos` para soporte y pruebas
   extraDiurnaFestiva: { porcentaje: 115 },
   extraNocturnaFestiva: { porcentaje: 165 },
   tiposTurnoEspeciales: {            // conceptos de nómina
-    I:  { nombre, horas: 7.33, descripcion, color },
-    V:  { ... horas: 7.33 }, PR: { ... 7 }, A: { ... 7 }, SC: { ... 7 }
+    I:  { nombre, horas: 7, descripcion, color },
+    V:  { ... horas: 7 }, PR: { ... 7 }, A: { ... 7 }, SC: { ... 7 }
   },
   turnosDinamicos: {                 // turnos asignables
     D:   { id, nombre, codigo, inicio: "07:00", fin: "19:00", color, descontarAlimentacion, activo },
@@ -98,6 +121,17 @@ Al calcular, `_sincronizarTurnosDesdeDOM()` copia la pantalla a `turnosGuardados
 
 ---
 
+### 2.4 Otras claves del navegador
+
+| Clave | Contenido |
+|---|---|
+| `empleadosMaestro_v1` | Empleados guardados: `[{ documento, nombre, salario, cargo }]`. |
+| `periodosCerrados_v1` | Períodos cerrados: `{ id, inicio, fin, cerradoEl, programacion, configuracion, resumen }`. Se recalculan con `instanciaDePeriodoCerrado()` (modo `soloDatos`, sin leer la pantalla). |
+| `ultimoRespaldo_v1` | Fecha del último respaldo descargado. |
+| `recordatorioRespaldoPospuesto_v1` | Día en que se pospuso el recordatorio. |
+
+`configuracion.porcentajesProgramados` guarda los cambios por fecha: `[{ desde: "AAAA-MM-DD", nota, porcentajes: { recargoNocturno, … } }]`.
+
 ## 3. Motor de cálculo
 
 Punto de entrada: `calcularTurnos(documentos = null)` → por cada empleado `_calcularResultadosEmpleado(empleado)`.
@@ -106,22 +140,27 @@ Punto de entrada: `calcularTurnos(documentos = null)` → por cada empleado `_ca
 
 1. Lee el turno de cada día.
 2. `semanaConTurnoReal` = hay al menos un turno dinámico o manual (`M`).
-3. **Tope:** `42 + Σ ajusteTope` (SC resta sus horas de lunes a sábado).
+0. **Días de otro período:** `dia.enRango === false`. Cuentan para el tope y el acumulado de la semana, pero `semana.resumen` (lo que se paga) suma solo los días del período. `semana.resumenSemanaCompleta` y `semana.horasFueraDelPeriodo` dan la semana entera. El Informe y las Novedades omiten esos días.
+3. **Tope:** `42 + Σ ajusteTope` (conceptos con `reduce_tope`, de lunes a sábado).
+   **Festivos entre semana:** `opcionesFestivo.festivoSinExtras = (hay algún "C" en la semana)`. Con ese indicador, `_procesarTurnoDetallado()` clasifica los tramos que caen en un festivo de lunes a sábado como horas festivas ordinarias, sin avanzar el acumulado, y los suma en `horasFestivoSinExtras`. Un festivo no trabajado (`C` o vacío) cubre `tope / 6` horas de la deuda.
 4. Recorre los días en orden con `horasAcumuladasParaExtras`:
    - **Turno trabajado:** `calcularHorasTurno()` o turno manual → `_procesarTurnoDetallado()`.
    - **Domingo trabajado sin ningún `C` en la semana:** se procesa con el acumulado = tope (todo extra).
    - **Concepto:** `_obtenerAjusteConceptoEspecial(codigo, esDomingo, { esFestivo, semanaConTurnoReal })`.
-5. Deuda: `máx(0, tope − (trabajadas + horasCubreDeuda − ausencias))`.
+5. Deuda: `máx(0, tope − (trabajadas + horasCubreDeuda))`.
 
 ### 3.2 Comportamiento de conceptos (`_obtenerComportamientoConceptoEspecial`)
 
-| Comportamiento | Códigos (o nombre que contenga) | Efecto |
+El efecto se guarda en `tiposTurnoEspeciales[codigo].comportamiento` (lo elige el usuario). `_efectoInicialConcepto()` solo traduce datos antiguos.
+
+| Comportamiento | De fábrica | Efecto |
 |---|---|---|
-| `suma_tope` | `I`, `V` (*incapac*, *vacacion*) | Cuenta `horas` para la jornada (cubre deuda) si no es domingo/festivo y `semanaConTurnoReal`. Se registra en `horasIncapacidad` / `horasVacaciones`. **No** suma a `horasAcumuladasParaExtras` (desde v10). |
-| `cubre_deuda` | `PR` (*permiso* + *remuner*) | Solo `horasCubreDeuda` (no domingo/festivo). |
-| `resta` | `A` (*ausencia*) | Resta `horas` del acumulado. |
-| `reduce_tope` | `SC` (*sincontrato*) | Resta `horas` al tope, lunes a sábado. |
-| `ninguno` | resto | Sin efecto. |
+| `jornada` | `I`, `V`, `PR` | `horasCubreDeuda = horas` (no domingo/festivo). No toca `horasAcumuladasParaExtras`. |
+| `jornada_extras` | — | Igual, y además `ajusteAcumulador = +horas` si no es domingo/festivo y `semanaConTurnoReal`. |
+| `reduce_tope` | `SC` | Resta `horas` al tope, lunes a sábado. |
+| `ninguno` | `A` | Sin efecto. |
+
+`informarExcel` (booleano) decide si las horas van a `horasReconocidas` (Excel y resultados). `horasIncapacidad` / `horasVacaciones` siguen separando I y V.
 
 ### 3.3 Clasificación cronológica (`_procesarTurnoDetallado`)
 
@@ -150,7 +189,7 @@ Todos los valores pasan por `_redondearHoras()` (6 decimales). En pantalla y Exc
 ### 3.5 Totales y liquidación
 
 - `calcularResumenPeriodo(empleado)`: suma de semanas.
-- `calcularLiquidacionEmpleado(empleado)`: valor hora = salario / 220; recargo = valor × %; extra = valor × (1 + %).
+- `calcularLiquidacionEmpleado(empleado)`: valor hora = salario / `horasMensualesOrdinarias()` (42 / 6 × 30 = 210); recargo = valor × %; extra = valor × (1 + %).
 
 Pantalla y Excel usan **estas mismas funciones**.
 
@@ -197,10 +236,30 @@ Constantes estáticas (al final de `TURNOS.js`):
 
 | Constante | Valor |
 |---|---|
-| `COLORES_CONCEPTOS_FIJOS` | I azul, SC gris, PR verde claro, A rojo, V verde (no editables) |
+| `COLORES_CONCEPTOS_FIJOS` | Colores de fábrica: I azul, SC gris, PR verde claro, A rojo, V verde (editables) |
+| `EFECTOS_CONCEPTO`, `VALORES_EFECTO` | Efectos posibles de un concepto |
+| `EFECTOS_CONCEPTOS_BASE` | Efecto e `informarExcel` de fábrica de I, V, PR, A, SC |
+| `PALETA_CONCEPTOS` | Paleta de colores de la pantalla |
 | `COLORES_TURNOS_BASE` | D `#FDE68A`, N `#3B82F6`, 24T `#8B5CF6` (por defecto, editables) |
 | `TURNOS_PROTEGIDOS` | `D`, `N`, `24T` |
 | `CLAVE_CONFIGURACION` | `"Alejostone"` |
+
+### 5.1 Configuración del sistema (borrador)
+
+La pantalla trabaja sobre una copia (`this._borradorSistema`) y no toca `this.configuracion` hasta guardar:
+
+| Método | Qué hace |
+|---|---|
+| `crearBorradorConfiguracion()` | Copia porcentajes, horario nocturno, códigos de exportación y conceptos. |
+| `validarBorradorConfiguracion(b)` | Devuelve `[{campo, mensaje}]`; vacío si todo es válido. |
+| `aplicarBorradorConfiguracion(b)` | Pasa el borrador al motor, guarda en `localStorage`, regenera los tipos de turno y borra los resultados calculados. |
+| `guardarConfiguracionSistema()` | Valida, aplica y refresca la programación. |
+| `salarioMinimo()` | Salario mínimo vigente: `configuracion.salarioMinimo` o `SALARIO_MINIMO_POR_DEFECTO` (1.750.905). |
+| `agregarConceptoAlBorrador({...})` | Crea un concepto propio con su efecto (`ninguno`, `jornada`, `jornada_extras`, `reduce_tope`). |
+
+Al guardar un salario mínimo distinto, `aplicarBorradorConfiguracion()` pasa al nuevo valor a los empleados cuyo salario era exactamente el mínimo anterior y al campo `#salario-mensual` si tenía ese valor; devuelve `{ minimoAnterior, minimoNuevo, empleadosActualizados }`. Restaurar valores no toca el salario mínimo.
+
+Las constantes estáticas `CONCEPTOS_RECARGO`, `CONCEPTOS_EXTRA`, `EFECTOS_CONCEPTO` y `VALORES_POR_DEFECTO_SISTEMA` definen las filas de la pantalla y los valores de **Restaurar valores**. Un concepto propio guarda su efecto en `comportamiento`, y `_obtenerComportamientoConceptoEspecial()` lo respeta.
 
 ---
 
@@ -211,9 +270,11 @@ En `cargarConfiguracion()`:
 | Versión | Cambio |
 |---|---|
 | `versionConceptos` 2 | A y SC pasan de 0 a 7 h. |
-| `versionConceptos` 3 | I y V pasan de 7 a 7,33 h. |
+| `versionConceptos` 3 | I y V pasaron de 7 a 7,33 h (versiones 5 a 10). |
+| `versionConceptos` 4 | I y V vuelven a 7 h. Solo cambia el valor si es exactamente 7,33; un valor personalizado se respeta. |
 | `versionTurnos` 3 | D, N y 24T toman los colores base (una sola vez). |
-| siempre | Colores fijos de conceptos; limpieza del concepto obsoleto "Día de la Familia". |
+| `versionConceptos` 5 | Cada concepto guarda `comportamiento` explícito (I, V, PR → `jornada`; A → `ninguno`; SC → `reduce_tope`; personalizados: `suma_tope`/`cubre_deuda` → `jornada`, `resta` → `ninguno`) e `informarExcel`. Se respetan los colores guardados. |
+| siempre | `_completarConceptosBase()` completa color/efecto/`informarExcel` que falten; limpieza del concepto obsoleto "Día de la Familia". |
 
 Para un cambio futuro, aumente la versión correspondiente y agregue el bloque de migración; nunca sobrescriba datos del usuario en cada carga.
 
@@ -256,7 +317,8 @@ Carpeta `Turnos V5/` con `ABRIR SISTEMA DE TURNOS.html` (redirige a `sistema/INI
 
 | Tarea | Dónde |
 |---|---|
-| Agregar festivos de un año nuevo | `this.festivosColombia` en el constructor (`"YYYY-MM-DD"`). Hoy cubre 2025–2027. |
+| Festivos de un año nuevo | No hace falta: `calcularFestivosColombia(anio)` los calcula para cualquier año. Si la ley crea uno nuevo, agréguelo allí (ver la Virgen de Chiquinquirá desde 2026). |
+| Programar un cambio de porcentaje | En pantalla (Cambios programados) o en `PORCENTAJES_PROGRAMADOS_POR_DEFECTO` para instalaciones nuevas. |
 | Cambiar la contraseña | `SistemaTurnosMejorado.CLAVE_CONFIGURACION`. |
 | Cambiar horas por defecto de I/V | `_conceptosPorDefecto()` + migración si debe afectar configuraciones guardadas. |
 | Cambiar colores base de turnos | `COLORES_TURNOS_BASE` + nueva `versionTurnos` si deben aplicarse a instalaciones existentes. |
@@ -273,9 +335,8 @@ node -e "const fs=require('fs');const md=fs.readFileSync('archivos/instructivo.m
 
 ## 10. Limitaciones conocidas
 
-1. **Días fuera del período:** cuentan para el tope y sus horas se suman en totales y liquidación. Si el período siguiente incluye esa semana, podrían liquidarse dos veces. Pendiente de decisión de negocio.
+1. **Almacenamiento:** `localStorage` permite unos 5 MB por navegador. Los períodos cerrados ocupan espacio; la pestaña Datos y respaldo muestra el uso.
 2. **Contraseña:** validación solo en el navegador; visible en el código. No es seguridad real.
 3. **Persistencia por navegador:** `localStorage` no se sincroniza entre equipos.
-4. **CDN:** sin internet no se genera el Excel ni se renderiza el manual.
-5. **Festivos fijos** en el código.
-6. La pantalla **Configuración del sistema** conserva el diseño anterior.
+4. **Fuentes:** sin internet se usan fuentes del sistema (el resto funciona igual).
+5. **Festivos:** calculados por año; un festivo nuevo por ley debe agregarse en `calcularFestivosColombia`.

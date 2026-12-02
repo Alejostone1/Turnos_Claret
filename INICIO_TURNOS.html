@@ -15,9 +15,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
-    <link rel="preconnect" href="https://cdn.jsdelivr.net">
-    <link rel="stylesheet" href="archivos/TURNOS.css?v=202611191200">
-    <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+    <link rel="stylesheet" href="archivos/TURNOS.css?v=202612030100">
+    <script defer src="archivos/vendor/marked-12.0.2.min.js"></script>
 </head>
 <body>
     <div class="contenedor-principal">
@@ -29,7 +28,7 @@
                     <p class="subtitulo">Programación, horas extras y liquidación</p>
                 </div>
             </div>
-            <span class="barra-app-version">Versión 10</span>
+            <span class="barra-app-version">Versión 11</span>
         </header>
         <nav class="pasos-app" id="pasos-app" aria-label="Pasos">
             <ol>
@@ -50,6 +49,17 @@
                 </div>
 
                 <!-- Aviso de programación guardada en este navegador -->
+                <div id="aviso-respaldo" class="aviso-programacion aviso-respaldo" role="status" hidden>
+                    <div class="aviso-texto">
+                        <strong>Respaldo de datos</strong>
+                        <span class="aviso-detalle" id="aviso-respaldo-texto"></span>
+                    </div>
+                    <div class="aviso-acciones">
+                        <button type="button" id="btn-aviso-respaldo-luego" class="pc-boton pc-boton-secundario">Más tarde</button>
+                        <button type="button" id="btn-aviso-respaldo" class="pc-boton pc-boton-primario">Descargar respaldo</button>
+                    </div>
+                </div>
+
                 <div id="aviso-programacion-guardada" class="aviso-programacion" style="display: none;" role="status">
                     <div class="aviso-texto">
                         <strong>Hay una programación guardada</strong>
@@ -178,6 +188,8 @@
                 <div class="pc-acciones">
                     <div class="pc-acciones-secundarias">
                         <button id="btn-manual-usuario" class="pc-boton pc-boton-texto">Manual de usuario</button>
+                        <button id="btn-maestro-empleados" class="pc-boton pc-boton-texto">Empleados</button>
+                        <button id="btn-periodos-cerrados" class="pc-boton pc-boton-texto">Períodos cerrados</button>
                         <button id="btn-sistema-config" class="pc-boton pc-boton-texto">Configuración del sistema</button>
                         <button id="btn-limpiar-todo" class="pc-boton pc-boton-texto pc-boton-texto-peligro">Limpiar todo</button>
                     </div>
@@ -186,6 +198,58 @@
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                     </button>
                 </div>
+            </section>
+
+            <!-- Empleados guardados (maestro) -->
+            <section id="seccion-empleados" class="pc" style="display: none;">
+                <div class="pc-titulo sc-titulo">
+                    <div>
+                        <h2>Empleados</h2>
+                        <p class="pc-subtitulo">Guarde a sus empleados una sola vez y agréguelos a cada período con un clic. <span id="maestro-contador"></span></p>
+                    </div>
+                    <div class="sc-titulo-acciones">
+                        <button type="button" id="btn-maestro-volver" class="pc-boton pc-boton-texto">Volver</button>
+                    </div>
+                </div>
+                <section class="pc-panel">
+                    <header class="pc-panel-encabezado">
+                        <h3>Cargar desde Excel</h3>
+                        <span class="pc-panel-nota">Columnas: Documento, Nombre completo, Salario mensual, Cargo</span>
+                    </header>
+                    <p class="sc-explicacion">Descargue el formato, llénelo con sus empleados y cárguelo. Si un documento ya existe, se actualizan sus datos.</p>
+                    <div class="maestro-botones">
+                        <button type="button" id="btn-maestro-formato" class="pc-boton pc-boton-secundario">Descargar formato</button>
+                        <button type="button" id="btn-maestro-cargar" class="pc-boton pc-boton-primario">Cargar desde Excel</button>
+                        <button type="button" id="btn-maestro-descargar" class="pc-boton pc-boton-texto">Descargar lista actual</button>
+                        <input type="file" id="maestro-archivo" accept=".xlsx,.xls,.csv" hidden>
+                    </div>
+                    <div id="maestro-resultado-carga" class="maestro-resultado" hidden></div>
+                </section>
+                <section class="pc-panel">
+                    <header class="pc-panel-encabezado">
+                        <h3>Empleados guardados</h3>
+                        <button type="button" id="btn-maestro-nuevo" class="pc-boton pc-boton-secundario pc-boton-sm">+ Nuevo empleado</button>
+                    </header>
+                    <div class="pc-campo maestro-buscar">
+                        <label for="maestro-buscar">Buscar</label>
+                        <input type="search" id="maestro-buscar" class="pc-input" placeholder="Nombre, documento o cargo" autocomplete="off">
+                    </div>
+                    <div id="maestro-lista"></div>
+                </section>
+            </section>
+
+            <!-- Períodos cerrados (historial) -->
+            <section id="seccion-historial" class="pc" style="display: none;">
+                <div class="pc-titulo sc-titulo">
+                    <div>
+                        <h2>Períodos cerrados</h2>
+                        <p class="pc-subtitulo">Cada período cerrado queda fijo, con las reglas que tenía al cerrarlo. Su Excel siempre sale igual.</p>
+                    </div>
+                    <div class="sc-titulo-acciones">
+                        <button type="button" id="btn-historial-volver" class="pc-boton pc-boton-texto">Volver</button>
+                    </div>
+                </div>
+                <div id="historial-lista" class="historial-lista"></div>
             </section>
 
             <!-- Sección de Entrada de Turnos -->
@@ -202,7 +266,10 @@
                     <section class="pc-panel empleados-agregados" aria-labelledby="titulo-empleados">
                         <header class="pc-panel-encabezado">
                             <h3 id="titulo-empleados">Empleados</h3>
-                            <button id="btn-abrir-modal-empleado" class="pc-boton pc-boton-secundario pc-boton-sm">+ Agregar empleado</button>
+                            <div class="pc-panel-acciones">
+                                <button id="btn-agregar-del-maestro" class="pc-boton pc-boton-secundario pc-boton-sm">Agregar de Empleados</button>
+                                <button id="btn-abrir-modal-empleado" class="pc-boton pc-boton-secundario pc-boton-sm">+ Agregar empleado</button>
+                            </div>
                         </header>
                         <div id="lista-empleados" class="lista-empleados">
                             <!-- Los empleados se mostrarán aquí dinámicamente -->
@@ -225,8 +292,10 @@
                         <button class="btn-atras-a-turnos boton-secundario">&larr; Atrás</button>
                     </div>
                     <div id="info-empleado" class="info-empleado"></div>
+                    <div id="resumen-pesos"></div>
 
                     <div class="acciones-exportar">
+                        <button id="btn-cerrar-periodo" class="boton-secundario">Cerrar período</button>
                         <button id="btn-exportar" class="boton-secundario">Exportar Resultados</button>
                     </div>
 
@@ -263,96 +332,152 @@
                 </div>
             </section>
         <!-- Sección de Configuración del Sistema -->
-            <section id="seccion-sistema-configuracion" style="display: none;">
-                <div class="config-panel-container">
-                    <!-- Header del Panel -->
-                    <div class="config-panel-header">
-                        <div class="config-header-content">
-                            <h1 class="config-title">
-                                <span class="config-icon">⚙️</span>
-                                Configuración del Sistema
-                            </h1>
-                            <p class="config-subtitle">
-                                Administra los porcentajes y horarios para el cálculo de horas extras y recargos
-                            </p>
-                        </div>
-                        <div class="config-header-actions">
-                            <button id="btn-cancelar-sistema-config" class="config-btn config-btn-cancel">
-                                <span class="btn-icon">↩️</span>
-                                Volver
-                            </button>
-                            <button id="btn-reset-config" class="config-btn config-btn-secondary">
-                                <span class="btn-icon">🔄</span>
-                                Restaurar Valores
-                            </button>
-                        </div>
+            <section id="seccion-sistema-configuracion" class="pc sc" style="display: none;">
+                <div class="pc-titulo sc-titulo">
+                    <div>
+                        <h2>Configuración del sistema</h2>
+                        <p class="sc-subtitulo">Porcentajes, horario nocturno, códigos del Excel y conceptos de nómina que usa el cálculo de todos los empleados.</p>
                     </div>
-
-                    <!-- Panel de Configuraciones -->
-                    <div class="config-panel-body">
-                        <div class="config-panel-grid">
-                            <section class="config-group config-group--recargos">
-                                <div class="config-group-header">
-                                    <h2 class="config-group-title">
-                                        <span class="section-icon">💰</span>
-                                        Recargos
-                                    </h2>
-                                    <p class="config-group-description">
-                                        Configura los porcentajes, horarios y códigos de exportación para los recargos del sistema.
-                                    </p>
-                                </div>
-                                <div id="config-recargos-group" class="config-cards-grid"></div>
-                            </section>
-
-                            <section class="config-group config-group--extras">
-                                <div class="config-group-header">
-                                    <h2 class="config-group-title">
-                                        <span class="section-icon">⏰</span>
-                                        Horas Extras
-                                    </h2>
-                                    <p class="config-group-description">
-                                        Ajusta los porcentajes y códigos de exportación de cada tipo de hora extra de forma clara y uniforme.
-                                    </p>
-                                </div>
-                                <div id="config-extras-group" class="config-cards-grid"></div>
-                            </section>
-                        </div>
+                    <div class="sc-titulo-acciones">
+                        <button type="button" id="btn-reset-config" class="pc-boton pc-boton-secundario pc-boton-sm">Restaurar valores</button>
+                        <button type="button" id="btn-cancelar-sistema-config" class="pc-boton pc-boton-texto">Volver</button>
                     </div>
+                </div>
 
-    <div class="config-section config-conceptos-nomina">
-        <div class="config-section-header">
-            <h2 class="config-section-title">
-                <span class="section-icon">📋</span>
-                Conceptos de Nómina (Ausencias, Licencias, etc.)
-            </h2>
-             <p class="config-section-desc">
-                Define las horas y nombres para conceptos como incapacidades, vacaciones, y otros permisos.
-            </p>
-        </div>
-                        <div id="config-tipos-turno-especiales-container" class="config-cards-grid">
-                            <!-- Las tarjetas de configuración para tipos de turno especiales se generarán aquí -->
+                <div class="pc-segmentado sc-pestanas" role="tablist" aria-label="Secciones de la configuración">
+                    <input type="radio" id="sc-tab-recargos" name="sc-pestana" value="recargos" checked>
+                    <label for="sc-tab-recargos" role="tab">Salario, recargos y extras</label>
+                    <input type="radio" id="sc-tab-nocturno" name="sc-pestana" value="nocturno">
+                    <label for="sc-tab-nocturno" role="tab">Horario nocturno</label>
+                    <input type="radio" id="sc-tab-conceptos" name="sc-pestana" value="conceptos">
+                    <label for="sc-tab-conceptos" role="tab">Conceptos de nómina</label>
+                    <input type="radio" id="sc-tab-datos" name="sc-pestana" value="datos">
+                    <label for="sc-tab-datos" role="tab">Datos y respaldo</label>
+                </div>
+
+                <!-- Recargos y horas extras -->
+                <div class="sc-panel" data-panel="recargos" role="tabpanel">
+                    <section class="pc-panel sc-salario">
+                        <header class="pc-panel-encabezado">
+                            <h3>Salario mínimo</h3>
+                            <span class="pc-panel-nota">Cámbielo cuando el Gobierno fije el valor del nuevo año</span>
+                        </header>
+                        <div class="sc-salario-cuerpo">
+                            <label class="sc-campo sc-salario-campo">
+                                <span>Salario mínimo mensual</span>
+                                <span class="sc-entrada sc-entrada-prefijo">
+                                    <i>$</i>
+                                    <input type="text" id="sc-salario-minimo" inputmode="numeric" autocomplete="off" aria-describedby="sc-salario-ayuda">
+                                </span>
+                            </label>
+                            <dl class="sc-salario-datos">
+                                <div><dt>Jornada semanal</dt><dd id="sc-jornada"></dd></div>
+                                <div><dt>Horas al mes</dt><dd id="sc-divisor"></dd></div>
+                                <div class="sc-salario-clave"><dt>Hora ordinaria</dt><dd id="sc-hora-ordinaria"></dd></div>
+                            </dl>
                         </div>
-                        <div class="config-footer-actions config-footer-actions-inline">
-                             <button id="btn-agregar-tipo-turno" class="config-btn config-btn-secondary">
-                                <span class="btn-icon">➕</span>
-                                Agregar Nuevo Concepto
+                        <span class="sc-error mensaje-error-campo" data-error-fila="salario-minimo"></span>
+                        <p class="sc-explicacion" id="sc-salario-ayuda">Con este valor se calcula la hora ordinaria y, con ella, todos los recargos y extras. Al guardar, el salario base del período y los empleados que ganaban el mínimo anterior pasan al nuevo; los demás salarios no cambian.</p>
+                    </section>
+                    <section class="pc-panel">
+                        <header class="pc-panel-encabezado">
+                            <h3>Recargos</h3>
+                            <span class="pc-panel-nota" id="sc-base-salario"></span>
+                        </header>
+                        <p class="sc-explicacion">El recargo es un <strong>adicional</strong> sobre la hora ordinaria: el valor que se muestra es lo que se paga de más por cada hora.</p>
+                        <div class="sc-filas" id="config-recargos-group"></div>
+                    </section>
+                    <section class="pc-panel">
+                        <header class="pc-panel-encabezado">
+                            <h3>Horas extras</h3>
+                            <span class="pc-panel-nota">Después de completar 42 horas en la semana</span>
+                        </header>
+                        <p class="sc-explicacion">La hora extra se paga <strong>completa</strong>: hora ordinaria más el porcentaje. El valor que se muestra es el total por hora.</p>
+                        <div class="sc-filas" id="config-extras-group"></div>
+                    </section>
+                    <section class="pc-panel">
+                        <header class="pc-panel-encabezado">
+                            <h3>Cambios programados</h3>
+                            <span class="pc-panel-nota">Cada día se paga con el porcentaje vigente en su fecha</span>
+                        </header>
+                        <p class="sc-explicacion">Programe aquí los cambios de porcentaje que fija la ley. Desde la fecha indicada, los días se pagan con los porcentajes nuevos; los días anteriores siguen con los de arriba. Si un período cruza la fecha, la liquidación muestra las dos tarifas.</p>
+                        <div class="sc-programados" id="sc-programados"></div>
+                        <button type="button" id="btn-agregar-programado" class="pc-boton pc-boton-secundario pc-boton-sm">+ Programar cambio</button>
+                    </section>
+                </div>
+
+                <!-- Horario nocturno -->
+                <div class="sc-panel" data-panel="nocturno" role="tabpanel" hidden>
+                    <section class="pc-panel">
+                        <header class="pc-panel-encabezado">
+                            <h3>Horario nocturno</h3>
+                            <span class="pc-panel-nota">Define cuándo una hora es nocturna</span>
+                        </header>
+                        <div class="sc-nocturno">
+                            <div class="rango-hora">
+                                <label class="hora-campo">
+                                    <span>Empieza</span>
+                                    <input type="time" id="config-inicio-recargoNocturno" value="19:00">
+                                </label>
+                                <span class="rango-hora-separador" aria-hidden="true"></span>
+                                <label class="hora-campo">
+                                    <span>Termina</span>
+                                    <input type="time" id="config-fin-recargoNocturno" value="06:00">
+                                </label>
+                            </div>
+                            <div class="sc-nocturno-resumen" id="sc-nocturno-resumen" aria-live="polite"></div>
+                        </div>
+                        <div class="sc-nocturno-regla" id="sc-nocturno-regla"></div>
+                        <span id="error-nocturno" class="mensaje-error-campo" role="alert"></span>
+                    </section>
+                    <section class="pc-panel">
+                        <header class="pc-panel-encabezado">
+                            <h3>Cómo queda cada turno</h3>
+                            <span class="pc-panel-nota">Vista previa con el horario de arriba</span>
+                        </header>
+                        <div class="turnos-lista" id="sc-nocturno-turnos"></div>
+                    </section>
+                </div>
+
+                <!-- Conceptos de nómina -->
+                <div class="sc-panel" data-panel="conceptos" role="tabpanel" hidden>
+                    <section class="pc-panel">
+                        <header class="pc-panel-encabezado">
+                            <h3>Conceptos de nómina</h3>
+                            <button type="button" id="btn-agregar-tipo-turno" class="pc-boton pc-boton-secundario pc-boton-sm">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
+                                Nuevo concepto
                             </button>
-                        </div>
-                    </div>
+                        </header>
+                        <p class="sc-explicacion">Para cada concepto elija sus horas por día, <strong>cómo cuenta</strong> en la semana y su <strong>color</strong>. El color se usa en el selector de turnos, los resultados y el Excel. Los conceptos base no se pueden eliminar.</p>
+                        <div class="sc-conceptos" id="sc-lista-conceptos"></div>
+                    </section>
+                </div>
 
-                    <!-- Footer del Panel -->
-                    <div class="config-panel-footer">
-                        <div class="config-footer-info">
-                            <span class="footer-icon">ℹ️</span>
-                            <span class="footer-text">Los cambios se aplicarán inmediatamente en todos los cálculos del sistema</span>
+                <!-- Datos y respaldo -->
+                <div class="sc-panel" data-panel="datos" role="tabpanel" hidden>
+                    <section class="pc-panel">
+                        <header class="pc-panel-encabezado">
+                            <h3>Respaldo de datos</h3>
+                            <span class="pc-panel-nota">Los datos viven en este navegador</span>
+                        </header>
+                        <p class="sc-explicacion">El respaldo es un archivo con la configuración, la programación en curso, los empleados guardados y los períodos cerrados. Guárdelo fuera del computador (correo o memoria USB). Con él puede recuperar todo si se borra el navegador o pasar los datos a otro equipo.</p>
+                        <div class="resumen-pesos-cifras" id="datos-info"></div>
+                        <div class="maestro-botones">
+                            <button type="button" id="btn-descargar-respaldo" class="pc-boton pc-boton-primario">Descargar respaldo</button>
+                            <button type="button" id="btn-restaurar-respaldo" class="pc-boton pc-boton-secundario">Restaurar desde archivo</button>
+                            <input type="file" id="archivo-respaldo" accept=".json,application/json" hidden>
                         </div>
-                        <div class="config-footer-actions">
+                        <p class="sc-aviso datos-aviso">Restaurar reemplaza todos los datos de este navegador por los del archivo. Antes de hacerlo, el sistema descarga un respaldo de lo que hay ahora.</p>
+                    </section>
+                </div>
 
-                            <button id="btn-guardar-sistema-config" class="config-btn config-btn-primary">
-                                <span class="btn-icon">💾</span>
-                                Guardar Configuración
-                            </button>
-                        </div>
+                <!-- Barra de guardado -->
+                <div class="sc-barra" id="sc-barra">
+                    <span class="sc-estado" id="sc-estado">Sin cambios</span>
+                    <div class="sc-barra-acciones">
+                        <button type="button" id="btn-descartar-sistema-config" class="pc-boton pc-boton-texto" disabled>Descartar cambios</button>
+                        <button type="button" id="btn-guardar-sistema-config" class="pc-boton pc-boton-primario" disabled>Guardar cambios</button>
                     </div>
                 </div>
             </section>
@@ -384,7 +509,7 @@
     <div id="modal-clave-config" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="titulo-clave-config">
         <div class="modal-contenido modal-clave">
             <div class="modal-header">
-                <h2 id="titulo-clave-config">🔒 Acceso a Configuración</h2>
+                <h2 id="titulo-clave-config">Acceso a configuración</h2>
             </div>
             <div class="modal-body">
                 <p class="modal-clave-ayuda">Ingrese la contraseña para administrar recargos, extras y conceptos de nómina.</p>
@@ -397,6 +522,147 @@
             <div class="modal-footer modal-footer-acciones">
                 <button type="button" id="btn-cancelar-clave-config" class="boton-secundario">Cancelar</button>
                 <button type="button" id="btn-entrar-clave-config" class="boton-principal">Entrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: empleado guardado (maestro) -->
+    <div id="modal-maestro-empleado" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-maestro">
+        <div class="modal-contenido modal-compacto">
+            <div class="modal-header">
+                <div>
+                    <h2 id="titulo-modal-maestro">Nuevo empleado</h2>
+                    <p class="modal-subtitulo">Queda guardado para todos los períodos.</p>
+                </div>
+                <button type="button" id="btn-cerrar-modal-maestro" class="modal-cerrar" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="pc-campos pc-campos-2">
+                    <div class="pc-campo">
+                        <label for="maestro-documento">Documento</label>
+                        <input type="text" id="maestro-documento" class="pc-input" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="Solo números">
+                    </div>
+                    <div class="pc-campo">
+                        <label for="maestro-salario">Salario mensual</label>
+                        <div class="pc-input-prefijo"><span aria-hidden="true">$</span><input type="text" id="maestro-salario" class="pc-input" inputmode="numeric"></div>
+                    </div>
+                </div>
+                <div class="pc-campo">
+                    <label for="maestro-nombre">Nombre completo</label>
+                    <input type="text" id="maestro-nombre" class="pc-input" autocomplete="off" placeholder="Nombres y apellidos">
+                </div>
+                <div class="pc-campo">
+                    <label for="maestro-cargo">Cargo (opcional)</label>
+                    <input type="text" id="maestro-cargo" class="pc-input" autocomplete="off" maxlength="60">
+                </div>
+                <span id="error-modal-maestro" class="mensaje-error-campo" role="alert"></span>
+            </div>
+            <div class="modal-footer modal-footer-acciones">
+                <button type="button" id="btn-cancelar-maestro" class="pc-boton pc-boton-secundario">Cancelar</button>
+                <button type="button" id="btn-guardar-maestro" class="pc-boton pc-boton-primario">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: elegir empleados guardados para el período -->
+    <div id="modal-elegir-empleados" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-elegir">
+        <div class="modal-contenido">
+            <div class="modal-header">
+                <div>
+                    <h2 id="titulo-modal-elegir">Agregar empleados al período</h2>
+                    <p class="modal-subtitulo">Marque los empleados que trabajan en este período.</p>
+                </div>
+                <button type="button" id="btn-cerrar-modal-elegir" class="modal-cerrar" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="elegir-barra">
+                    <input type="search" id="elegir-buscar" class="pc-input" placeholder="Buscar por nombre, documento o cargo" autocomplete="off" aria-label="Buscar empleado">
+                    <button type="button" id="btn-elegir-todos" class="pc-boton pc-boton-texto">Marcar todos</button>
+                </div>
+                <div id="elegir-lista" class="elegir-lista"></div>
+            </div>
+            <div class="modal-footer modal-footer-acciones">
+                <button type="button" id="btn-elegir-manual" class="pc-boton pc-boton-texto">Escribir uno nuevo</button>
+                <button type="button" id="btn-cancelar-elegir" class="pc-boton pc-boton-secundario">Cancelar</button>
+                <button type="button" id="btn-confirmar-elegir" class="pc-boton pc-boton-primario" disabled>Agregar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: copiar turnos de otro empleado -->
+    <div id="modal-copiar-turnos" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-copiar">
+        <div class="modal-contenido modal-compacto">
+            <div class="modal-header">
+                <div>
+                    <h2 id="titulo-modal-copiar">Copiar turnos</h2>
+                    <p class="modal-subtitulo">Para <strong id="copiar-destino"></strong>. Reemplaza los turnos que tenga en ese rango.</p>
+                </div>
+                <button type="button" id="btn-cerrar-modal-copiar" class="modal-cerrar" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="pc-campo">
+                    <label for="copiar-origen">Copiar de</label>
+                    <select id="copiar-origen" class="pc-input"></select>
+                </div>
+                <div class="pc-campo">
+                    <span class="pc-etiqueta">Qué copiar</span>
+                    <div class="pc-segmentado" role="radiogroup" aria-label="Qué copiar">
+                        <input type="radio" id="copiar-todo" name="copiar-alcance" value="todo" checked>
+                        <label for="copiar-todo">Todo el período</label>
+                        <input type="radio" id="copiar-una-semana" name="copiar-alcance" value="semana">
+                        <label for="copiar-una-semana">Una semana</label>
+                    </div>
+                </div>
+                <div class="pc-campo">
+                    <label for="copiar-semana">Semana</label>
+                    <select id="copiar-semana" class="pc-input" disabled></select>
+                </div>
+            </div>
+            <div class="modal-footer modal-footer-acciones">
+                <button type="button" id="btn-cancelar-copiar" class="pc-boton pc-boton-secundario">Cancelar</button>
+                <button type="button" id="btn-confirmar-copiar" class="pc-boton pc-boton-primario">Copiar turnos</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para crear un concepto de nómina -->
+    <div id="modal-concepto" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-concepto">
+        <div class="modal-contenido modal-compacto">
+            <div class="modal-header">
+                <div>
+                    <h2 id="titulo-modal-concepto">Nuevo concepto de nómina</h2>
+                    <p class="modal-subtitulo">Aparecerá en el selector de turnos y en el Excel.</p>
+                </div>
+                <button type="button" id="btn-cerrar-modal-concepto" class="modal-cerrar" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="pc-campos pc-campos-2">
+                    <div class="pc-campo">
+                        <label for="concepto-codigo">Código</label>
+                        <input type="text" id="concepto-codigo" class="pc-input pc-input-codigo" maxlength="4" autocomplete="off" placeholder="Ej. LUT">
+                    </div>
+                    <div class="pc-campo">
+                        <label for="concepto-horas">Horas por día</label>
+                        <input type="number" id="concepto-horas" class="pc-input pc-input-cifra" value="7" min="0" max="24" step="0.5">
+                    </div>
+                </div>
+                <div class="pc-campo">
+                    <label for="concepto-nombre">Nombre</label>
+                    <input type="text" id="concepto-nombre" class="pc-input" maxlength="40" placeholder="Ej. Licencia de luto">
+                </div>
+                <div class="pc-campo">
+                    <span class="pc-etiqueta" id="etq-concepto-efecto">Efecto en el cálculo</span>
+                    <div class="sc-efectos" role="radiogroup" aria-labelledby="etq-concepto-efecto" id="concepto-efectos"></div>
+                </div>
+                <div class="pc-campo">
+                    <span class="pc-etiqueta">Color</span>
+                    <div class="selector-color" id="concepto-colores"></div>
+                </div>
+                <span id="error-modal-concepto" class="mensaje-error-campo" role="alert"></span>
+            </div>
+            <div class="modal-footer modal-footer-acciones">
+                <button type="button" id="btn-cancelar-concepto" class="pc-boton pc-boton-secundario">Cancelar</button>
+                <button type="button" id="btn-guardar-concepto" class="pc-boton pc-boton-primario">Agregar concepto</button>
             </div>
         </div>
     </div>
@@ -473,8 +739,10 @@
                 <div class="pc-campos pc-campos-2">
                     <div class="pc-campo">
                         <label for="modal-documento">Documento</label>
-                        <input type="text" id="modal-documento" class="pc-input" placeholder="Solo números" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="20" aria-describedby="error-documento">
+                        <input type="text" id="modal-documento" class="pc-input" placeholder="Solo números" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="20" aria-describedby="error-documento ayuda-maestro" list="lista-maestro-empleados">
+                        <datalist id="lista-maestro-empleados"></datalist>
                         <span id="error-documento" class="mensaje-error-campo" role="alert"></span>
+                        <span id="ayuda-maestro" class="ayuda-campo" aria-live="polite"></span>
                     </div>
                     <div class="pc-campo">
                         <label for="modal-salario">Salario mensual</label>
@@ -498,6 +766,10 @@
                         <input type="date" id="modal-fecha-fin" class="pc-input">
                     </div>
                 </div>
+                <label class="sc-check">
+                    <input type="checkbox" id="modal-guardar-maestro" checked>
+                    <span>Guardar también en Empleados para los próximos períodos</span>
+                </label>
             </div>
             <div class="modal-footer modal-footer-acciones">
                 <button type="button" id="btn-cancelar-modal-empleado" class="pc-boton pc-boton-secundario">Cancelar</button>
@@ -506,8 +778,18 @@
         </div>
     </div>
 
-    <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <script defer src="archivos/vendor/xlsx-js-style-1.2.0.bundle.js"></script>
     <script defer src="archivos/instructivo.js"></script>
-    <script defer src="archivos/TURNOS.js?v=202611191200"></script>
+    <script defer src="archivos/TURNOS.js?v=202612030100"></script>
+    <script defer src="archivos/modulos/festivos.js?v=202612030100"></script>
+    <script defer src="archivos/modulos/motor.js?v=202612030100"></script>
+    <script defer src="archivos/modulos/vigencias.js?v=202612030100"></script>
+    <script defer src="archivos/modulos/config_sistema.js?v=202612030100"></script>
+    <script defer src="archivos/modulos/resultados.js?v=202612030100"></script>
+    <script defer src="archivos/modulos/persistencia.js?v=202612030100"></script>
+    <script defer src="archivos/modulos/excel.js?v=202612030100"></script>
+    <script defer src="archivos/modulos/empleados.js?v=202612030100"></script>
+    <script defer src="archivos/modulos/historial.js?v=202612030100"></script>
+    <script defer src="archivos/modulos/respaldo.js?v=202612030100"></script>
 </body>
 </html>

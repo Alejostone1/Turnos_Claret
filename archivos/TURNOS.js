@@ -8,7 +8,7 @@
  *   las extras salen solo de los turnos trabajados
  *
  * CAMBIOS v5.0:
- * - Incapacidad y vacaciones cuentan 7,33 h para la jornada de 42 h (no en domingo ni
+ * - Incapacidad y vacaciones cuentan 7 h para la jornada de 42 h (no en domingo ni
  *   festivo, y solo si la semana tiene turnos), pero NO generan ni adelantan extras
  * - Clasificación cronológica real al cruzar el tope (antes se agrupaba diurno/nocturno)
  * - Selector de turnos con tarjetas, colores fijos de conceptos, contraseña de configuración
@@ -16,7 +16,7 @@
  * - Exportación Excel auditada (números reales, columnas alineadas, hoja de novedades)
  *
  * CAMBIOS v4.8:
- * - Salario mínimo actualizado a $1.750.905
+ * - Salario mínimo actualizado a $1.750.905 (desde v11 se configura en Configuración del sistema)
  * - Corrección crítica: El cálculo de horas ahora considera la semana COMPLETA (dom-sáb)
  *   para determinar correctamente cuándo inician las horas extras
  * - Corrección: La función Editar ya NO borra los turnos preguardados
@@ -140,9 +140,7 @@ class SistemaTurnosMejorado {
   _datosOpcionTurno(opt) {
     const codigo = opt.value;
     const tipo = this.tiposTurno?.[codigo] || {};
-    const color = this._esConceptoConColorFijo(codigo)
-      ? SistemaTurnosMejorado.COLORES_CONCEPTOS_FIJOS[codigo]
-      : (opt.dataset.color || tipo.color || '#9e9e9e');
+    const color = tipo.color || opt.dataset.color || '#9e9e9e';
     const detalle = tipo.inicio && tipo.fin
       ? `${this.formatearHoraAMPM(tipo.inicio)} – ${this.formatearHoraAMPM(tipo.fin)}`
       : (tipo.descripcion && tipo.descripcion !== tipo.nombre ? tipo.descripcion : '');
@@ -689,11 +687,6 @@ class SistemaTurnosMejorado {
       M: { bg: "#fef9c3", text: "#713f12", border: "#fde047" },
     };
 
-    // Conceptos base: color fijo, nunca sobrescrito por configuración
-    if (this._esConceptoConColorFijo(codigo)) {
-      return this.calcularEstilosDeColor(SistemaTurnosMejorado.COLORES_CONCEPTOS_FIJOS[codigo]);
-    }
-
     // Allow admin-configured special types to override built-in palette
     if (this.configuracion && this.configuracion.tiposTurnoEspeciales && this.configuracion.tiposTurnoEspeciales[codigo] && this.configuracion.tiposTurnoEspeciales[codigo].color) {
       return this.calcularEstilosDeColor(this.configuracion.tiposTurnoEspeciales[codigo].color);
@@ -747,120 +740,12 @@ class SistemaTurnosMejorado {
     return `<span class="turno-badge" style="${inline}"><span class="turno-text">${texto}</span></span>`;
   }
 
-  _toMinutes(time) {
-    const [h, m] = String(time || "00:00").split(":").map(Number);
-    return (h || 0) * 60 + (m || 0);
-  }
-
-  _duracionRangoMinutos(inicioStr, finStr) {
-    const inicio = this._toMinutes(inicioStr);
-    let fin = this._toMinutes(finStr);
-    if (fin <= inicio) fin += 24 * 60;
-    return Math.max(0, fin - inicio);
-  }
-
-  _obtenerMinutosAlimentacion(confAlm) {
-    if (!confAlm || confAlm.tipo === "sin-almuerzo") return 0;
-    if (confAlm.tipo === "predefinido") {
-      return Math.max(0, Math.round((confAlm.tiempoEnHoras || 0) * 60));
-    }
-    if (confAlm.tipo === "personalizado") {
-      if (!confAlm.inicio || !confAlm.fin) return 0;
-      return this._duracionRangoMinutos(confAlm.inicio, confAlm.fin);
-    }
-    return 0;
-  }
-
-  _normalizarVentanas(ventanas, min, max) {
-    const clipped = (ventanas || [])
-      .map((w) => ({
-        start: Math.max(min, Number(w.start)),
-        end: Math.min(max, Number(w.end)),
-      }))
-      .filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end > w.start)
-      .sort((a, b) => a.start - b.start);
-
-    if (clipped.length <= 1) return clipped;
-
-    const merged = [clipped[0]];
-    for (let i = 1; i < clipped.length; i++) {
-      const last = merged[merged.length - 1];
-      const current = clipped[i];
-      if (current.start <= last.end) {
-        last.end = Math.max(last.end, current.end);
-      } else {
-        merged.push(current);
-      }
-    }
-    return merged;
-  }
-
-  _obtenerContextoAlimentacionTurno(inicioTurnoStr, finTurnoStr, confAlm, es24h = false) {
-    const inicioProgramado = this._toMinutes(inicioTurnoStr);
-    let finProgramado = this._toMinutes(finTurnoStr);
-    if (finProgramado <= inicioProgramado) finProgramado += 24 * 60;
-
-    const duracionTurno = Math.max(0, finProgramado - inicioProgramado);
-    const minutosAlimentacion = Math.min(
-      this._obtenerMinutosAlimentacion(confAlm),
-      duracionTurno
-    );
-
-    const inicioEfectivo = inicioProgramado + minutosAlimentacion;
-    const ventanasNoLaboradas = [];
-
-    // Mantiene la regla especial histórica para 24H:
-    // una segunda pausa con la misma duración, 12 horas después del inicio programado.
-    if (es24h && minutosAlimentacion > 0) {
-      const segundaInicio = inicioProgramado + 12 * 60;
-      ventanasNoLaboradas.push({
-        start: segundaInicio,
-        end: segundaInicio + minutosAlimentacion,
-      });
-    }
-
-    const ventanas = this._normalizarVentanas(
-      ventanasNoLaboradas,
-      inicioEfectivo,
-      finProgramado
-    );
-
-    return {
-      inicioProgramado,
-      finProgramado,
-      inicioEfectivo,
-      ventanasNoLaboradas: ventanas,
-    };
-  }
-
-  /**
-   * Cuenta minutos efectivos dentro del turno excluyendo alimentación.
-   */
-  contarMinutosEfectivos(inicioTurnoStr, finTurnoStr, confAlm, es24h) {
-    const ctx = this._obtenerContextoAlimentacionTurno(
-      inicioTurnoStr,
-      finTurnoStr,
-      confAlm,
-      es24h
-    );
-    if (ctx.inicioEfectivo >= ctx.finProgramado) return 0;
-
-    let minutosLaborados = ctx.finProgramado - ctx.inicioEfectivo;
-    for (const w of ctx.ventanasNoLaboradas) {
-      minutosLaborados -= w.end - w.start;
-    }
-    return Math.max(0, minutosLaborados);
-  }
-
   actualizarTiposTurno() {
     this.tiposTurno = {
       C: { nombre: "Libre", horas: 0, descripcion: "Descanso", color: "#bbf7d0" },
       M: { nombre: "Turno Manual", horas: 0, descripcion: "Manual", color: "#fef9c3" },
       ...this.configuracion.tiposTurnoEspeciales,
     };
-    Object.entries(SistemaTurnosMejorado.COLORES_CONCEPTOS_FIJOS).forEach(([codigo, color]) => {
-      if (this.tiposTurno[codigo]) this.tiposTurno[codigo] = { ...this.tiposTurno[codigo], color };
-    });
 
     const configuracionAlmuerzo = typeof this.obtenerConfiguracionAlmuerzo === 'function'
       ? this.obtenerConfiguracionAlmuerzo()
@@ -911,7 +796,8 @@ class SistemaTurnosMejorado {
         extraDiurnaFestiva: { porcentaje: 115 },
         extraNocturnaFestiva: { porcentaje: 165 },
         tiposTurnoEspeciales: this._conceptosPorDefecto(),
-        versionConceptos: 3,
+        porcentajesProgramados: SistemaTurnosMejorado.PORCENTAJES_PROGRAMADOS_POR_DEFECTO,
+        versionConceptos: 5,
       };
     }
     let huboLimpiezaInicial = this._eliminarConceptosObsoletos(config);
@@ -929,18 +815,34 @@ class SistemaTurnosMejorado {
       config.versionConceptos = 2;
     }
 
-    // Migración v3: I y V pasan de 7 h (valor anterior por defecto) a 7,33 h
-    if (config.versionConceptos < 3) {
+    // Migración v4: incapacidad y vacaciones valen 7 h. Corrige el 7,33 que se aplicó
+    // por defecto entre las versiones 5 y 10 (un valor personalizado distinto se respeta).
+    if (config.versionConceptos < 4) {
       const esp = config.tiposTurnoEspeciales;
       ["I", "V"].forEach((codigo) => {
-        if (esp?.[codigo] && Number(esp[codigo].horas) === 7) esp[codigo].horas = 7.33;
+        if (esp?.[codigo] && Number(esp[codigo].horas) === 7.33) esp[codigo].horas = 7;
       });
-      config.versionConceptos = 3;
+      config.versionConceptos = 4;
       huboLimpiezaInicial = true;
     }
 
     // Los conceptos base conservan siempre su color identificativo
-    if (this._aplicarColoresFijos(config)) huboLimpiezaInicial = true;
+    // Migración v5: cada concepto guarda su color y su efecto (jornada, jornada y extras,
+    // reduce el tope o no aplica). La ausencia deja de restar del acumulado: pasa a "no aplica".
+    if (config.versionConceptos < 5) {
+      Object.entries(config.tiposTurnoEspeciales || {}).forEach(([codigo, tipo]) => {
+        if (!tipo || typeof tipo !== "object") return;
+        tipo.comportamiento = this._efectoInicialConcepto(codigo, tipo);
+      });
+      config.versionConceptos = 5;
+      huboLimpiezaInicial = true;
+    }
+    if (this._completarConceptosBase(config)) huboLimpiezaInicial = true;
+    // Cambios de porcentaje ya previstos por la ley (se cargan una vez; luego el usuario decide)
+    if (!Array.isArray(config.porcentajesProgramados)) {
+      config.porcentajesProgramados = SistemaTurnosMejorado.PORCENTAJES_PROGRAMADOS_POR_DEFECTO;
+      huboLimpiezaInicial = true;
+    }
 
     // FASE 1: Migración a Turnos Dinámicos
     if (!config.turnosDinamicos) {
@@ -1007,54 +909,25 @@ class SistemaTurnosMejorado {
   }
 
   /**
-   * Conceptos de nómina base. I y V aportan 7,33 h por defecto.
+   * Conceptos de nómina base. Todos valen 7 h por defecto (42 h / 6 días).
    */
   _conceptosPorDefecto() {
     const c = SistemaTurnosMejorado.COLORES_CONCEPTOS_FIJOS;
+    const e = SistemaTurnosMejorado.EFECTOS_CONCEPTOS_BASE;
+    const base = (codigo, nombre, descripcion) => ({ nombre, horas: 7, descripcion, color: c[codigo], ...e[codigo] });
     return {
-      I: { nombre: "Incapacitado", horas: 7.33, descripcion: "Incapacidad", color: c.I },
-      SC: { nombre: "Sin contrato", horas: 7, descripcion: "Sin contrato", color: c.SC },
-      PR: { nombre: "Permiso remunerado", horas: 7, descripcion: "Permiso remunerado", color: c.PR },
-      A: { nombre: "Ausencia", horas: 7, descripcion: "Ausencia", color: c.A },
-      V: { nombre: "Vacaciones", horas: 7.33, descripcion: "Vacaciones", color: c.V },
+      I: base("I", "Incapacitado", "Incapacidad"),
+      SC: base("SC", "Sin contrato", "Sin contrato"),
+      PR: base("PR", "Permiso remunerado", "Permiso remunerado"),
+      A: base("A", "Ausencia", "Ausencia"),
+      V: base("V", "Vacaciones", "Vacaciones"),
     };
   }
 
   /**
-   * Fuerza el color identificativo de los conceptos base. Retorna true si cambió algo.
+   * Completa color, efecto y "informar en Excel" que falten en los conceptos guardados.
+   * No cambia lo que el usuario ya eligió. Retorna true si completó algo.
    */
-  _aplicarColoresFijos(config) {
-    let cambio = false;
-    const esp = config && config.tiposTurnoEspeciales;
-    if (!esp) return false;
-    Object.entries(SistemaTurnosMejorado.COLORES_CONCEPTOS_FIJOS).forEach(([codigo, color]) => {
-      if (esp[codigo] && esp[codigo].color !== color) {
-        esp[codigo].color = color;
-        cambio = true;
-      }
-    });
-    return cambio;
-  }
-
-  _describirReglaConcepto(codigo) {
-    switch (this._obtenerComportamientoConceptoEspecial(codigo)) {
-      case "suma_tope":
-        return "Cuenta estas horas para la jornada de 42 h (no en domingo ni festivo, y solo si la semana tiene turnos). No genera extras: las extras salen solo de los turnos.";
-      case "cubre_deuda":
-        return "No suma para extras; solo cubre las horas faltantes de la semana.";
-      case "resta":
-        return "Resta estas horas del acumulado semanal.";
-      case "reduce_tope":
-        return "Reduce el tope semanal en estas horas (lunes a sábado).";
-      default:
-        return "Sin efecto en el cálculo semanal.";
-    }
-  }
-
-  _esConceptoConColorFijo(codigo) {
-    return Object.prototype.hasOwnProperty.call(SistemaTurnosMejorado.COLORES_CONCEPTOS_FIJOS, codigo);
-  }
-
   _eliminarConceptosObsoletos(config) {
     if (!config || typeof config !== "object") return;
     let huboCambios = false;
@@ -1117,112 +990,15 @@ class SistemaTurnosMejorado {
   }
 
   /**
-   * Determina el comportamiento de un concepto especial respecto al tope semanal:
-   * 'suma_tope'   → I, V: cuentan sus horas para la jornada de 42 h (no en domingo ni festivo,
-   *                 y solo si la semana tiene turnos). No suman al acumulado de extras.
-   * 'cubre_deuda' → PR: no suma al acumulado de extras; solo cubre la deuda semanal
-   * 'resta'       → A: resta horas equivalentes del acumulador (dificulta alcanzar el tope)
-   * 'reduce_tope' → SC: reduce el tope semanal (solo lunes–sábado, nunca domingo)
-   * 'ninguno'     → sin efecto sobre el tope
+   * Efecto de un concepto en la semana (lo elige el usuario en Configuración del sistema):
+   * 'jornada'        → cubre la jornada (horas faltantes); no cuenta para extras.
+   * 'jornada_extras' → cubre la jornada y sus horas avanzan el acumulado hacia el tope:
+   *                    lo trabajado después en la semana es extra.
+   * 'reduce_tope'    → reduce el tope semanal (solo lunes–sábado, nunca domingo).
+   * 'ninguno'        → solo registra el día.
+   * Domingo y festivo nunca aportan horas de concepto.
    */
-  _obtenerComportamientoConceptoEspecial(codigo) {
-    const tipoConfig = this.configuracion?.tiposTurnoEspeciales?.[codigo];
-    const codigoNorm = this._normalizarTexto(codigo);
-    const texto = tipoConfig
-      ? `${this._normalizarTexto(tipoConfig.nombre)} ${this._normalizarTexto(tipoConfig.descripcion)}`
-      : "";
-
-    if (codigoNorm === "sc" || texto.includes("sincontrato")) return "reduce_tope";
-    if (codigoNorm === "a" || texto.includes("ausencia")) return "resta";
-    if (codigoNorm === "pr" || (texto.includes("permiso") && texto.includes("remuner"))) return "cubre_deuda";
-    if (
-      ["i", "v"].includes(codigoNorm) ||
-      texto.includes("incapac") ||
-      texto.includes("vacacion")
-    ) return "suma_tope";
-
-    return "ninguno";
-  }
-
-  /**
-   * Tipo de concepto reconocido para reportes: 'incapacidad', 'vacaciones', 'permiso' o null.
-   */
-  _obtenerCategoriaConcepto(codigo) {
-    const tipoConfig = this.configuracion?.tiposTurnoEspeciales?.[codigo];
-    if (!tipoConfig) return null;
-    const codigoNorm = this._normalizarTexto(codigo);
-    const texto = `${this._normalizarTexto(tipoConfig.nombre)} ${this._normalizarTexto(tipoConfig.descripcion)}`;
-    if (codigoNorm === "i" || texto.includes("incapac")) return "incapacidad";
-    if (codigoNorm === "v" || texto.includes("vacacion")) return "vacaciones";
-    if (codigoNorm === "pr" || (texto.includes("permiso") && texto.includes("remuner"))) return "permiso";
-    return null;
-  }
-
-  /**
-   * Retorna { ajusteAcumulador, ajusteTope, horasCubreDeuda, horasReconocidas } para un concepto.
-   * - ajusteAcumulador: variación al acumulador de horas para extras (<0 A; I/V no lo cambian)
-   * - ajusteTope:       variación al tope semanal (<0 para SC, 0 para el resto)
-   * - horasCubreDeuda:  horas justificadas que descuentan la deuda semanal (I/PR/V)
-   * - horasReconocidas: horas de I/V que cuentan para la jornada (se informan, no generan extras)
-   * @param {string}  codigo  Código del concepto
-   * @param {boolean} esDomingo  true si el día es domingo (SC no reduce tope en domingo)
-   * @param {object}  [contexto]  { esFestivo, semanaConTurnoReal } para I/V
-   */
-  _obtenerAjusteConceptoEspecial(codigo, esDomingo = false, contexto = {}) {
-    const comportamiento = this._obtenerComportamientoConceptoEspecial(codigo);
-    const tipoConfig = this.configuracion?.tiposTurnoEspeciales?.[codigo];
-    const horas = tipoConfig ? (parseFloat(tipoConfig.horas) || 0) : 0;
-    const esDiaNoHabil = esDomingo || Boolean(contexto.esFestivo);
-
-    switch (comportamiento) {
-      case "suma_tope": {
-        // Domingo y festivo nunca aportan. Sin turno real en la semana tampoco.
-        const cuenta = !esDiaNoHabil && contexto.semanaConTurnoReal !== false;
-        const reconocidas = cuenta ? horas : 0;
-        return {
-          ajusteAcumulador: 0,
-          ajusteTope: 0,
-          horasCubreDeuda: esDiaNoHabil ? 0 : horas,
-          horasReconocidas: reconocidas,
-        };
-      }
-      case "cubre_deuda":
-        return { ajusteAcumulador: 0, ajusteTope: 0, horasCubreDeuda: esDiaNoHabil ? 0 : horas, horasReconocidas: 0 };
-      case "resta":
-        return { ajusteAcumulador: -horas, ajusteTope: 0, horasCubreDeuda: 0, horasReconocidas: 0 };
-      case "reduce_tope":
-        return { ajusteAcumulador: 0, ajusteTope: esDomingo ? 0 : -horas, horasCubreDeuda: 0, horasReconocidas: 0 };
-      default:
-        return { ajusteAcumulador: 0, ajusteTope: 0, horasCubreDeuda: 0, horasReconocidas: 0 };
-    }
-  }
-
-  /**
-   * Turno asignado a un día. Lo que está en pantalla manda; si el selector no existe
-   * (por ejemplo al restaurar o en pruebas) se usa lo guardado.
-   */
-  _obtenerTurnoAsignadoParaDia(empleado, semanaNumero, indexDia, fechaDia) {
-    const fechaKey = this._fechaKey(fechaDia);
-    const turnoGuardado = empleado.turnosGuardados.get(fechaKey) || null;
-
-    const selector = typeof document !== "undefined" && document.querySelector
-      ? document.querySelector(
-          `[data-empleado="${empleado.documento}"][data-semana="${semanaNumero}"][data-dia="${indexDia}"]`
-        )
-      : null;
-    if (selector && selector.value) {
-      const coincide = turnoGuardado && turnoGuardado.turno === selector.value;
-      return { turno: selector.value, turnoGuardado: coincide ? turnoGuardado : null };
-    }
-
-    if (turnoGuardado && turnoGuardado.turno) {
-      return { turno: turnoGuardado.turno, turnoGuardado };
-    }
-    return { turno: null, turnoGuardado: null };
-  }
-
   guardarConfiguracion() {
-    this._aplicarColoresFijos(this.configuracion);
     localStorage.setItem(
       "configuracionTurnos",
       JSON.stringify(this.configuracion)
@@ -1236,11 +1012,22 @@ class SistemaTurnosMejorado {
       this.actualizarTiposTurno();
     }
 
-    this.generarTarjetasRecargos();
-    this.generarTarjetasExtras();
-    this.generarTarjetasTiposTurnoEspeciales();
     this.generarTarjetasTurnosDinamicos();
     this.configurarEventosConfiguracion();
+    this._aplicarSalarioMinimoEnFormulario();
+    if (typeof this.configurarEventosEmpleados === "function") this.configurarEventosEmpleados();
+    if (typeof this.configurarEventosHistorial === "function") this.configurarEventosHistorial();
+    if (typeof this.configurarEventosRespaldo === "function") this.configurarEventosRespaldo();
+  }
+
+  /** El salario base del período y el del modal de empleado parten del salario mínimo configurado. */
+  _aplicarSalarioMinimoEnFormulario() {
+    if (typeof document === "undefined") return;
+    const texto = this._formatoPesos(this.salarioMinimo());
+    const campo = document.getElementById("salario-mensual");
+    if (campo && (!campo.value || campo.value === campo.defaultValue)) campo.value = texto;
+    const modal = document.getElementById("modal-salario");
+    if (modal) modal.placeholder = texto;
   }
 
   /**
@@ -1574,568 +1361,22 @@ class SistemaTurnosMejorado {
     this.guardarEstadoProgramacion();
   }
 
-  generarTarjetasTiposTurnoEspeciales() {
-    const container = document.getElementById(
-      "config-tipos-turno-especiales-container"
-    );
-    if (!container) return;
-    container.innerHTML = "";
+  // ─── Configuración del sistema ─────────────────────────────────────────────
+  // Se edita un BORRADOR: nada cambia en el cálculo hasta "Guardar cambios".
 
-    let huboEliminaciones = false;
-    for (const [codigo, tipo] of Object.entries(this.configuracion.tiposTurnoEspeciales)) {
-      if (this._esConceptoObsoleto(codigo, tipo?.nombre)) {
-        delete this.configuracion.tiposTurnoEspeciales[codigo];
-        huboEliminaciones = true;
-        continue;
-      }
-
-      const colorFijo = this._esConceptoConColorFijo(codigo);
-      const tarjeta = document.createElement("div");
-      tarjeta.className = "config-card config-payroll-card";
-      tarjeta.style.setProperty("--concept-color", tipo.color || "#9e9e9e");
-      tarjeta.innerHTML = `
-        <div class="config-card-header">
-          <div class="config-card-color-badge" style="background: ${tipo.color || '#9e9e9e'}" title="Color del concepto"></div>
-          <h3 class="config-card-title">${tipo.nombre} (${codigo})</h3>
-          <button class="btn-delete-tipo-turno" data-codigo="${codigo}" title="Eliminar">&times;</button>
-        </div>
-        <div class="config-card-body">
-          <div class="config-input-group">
-            <label for="config-nombre-${codigo}" class="config-label">Nombre</label>
-            <p class="config-input-help">Nombre visible del concepto en la operación diaria.</p>
-            <input type="text" id="config-nombre-${codigo}" class="config-input-especial" value="${tipo.nombre}" data-codigo="${codigo}" data-prop="nombre">
-          </div>
-          <div class="config-input-group">
-            <label for="config-horas-${codigo}" class="config-label">Horas Equivalentes</label>
-            <p class="config-input-help">${this._describirReglaConcepto(codigo)}</p>
-            <input type="number" id="config-horas-${codigo}" class="config-input-especial" value="${tipo.horas}" data-codigo="${codigo}" data-prop="horas" step="0.01" min="0">
-          </div>
-          <div class="config-input-group">
-            <label for="config-color-${codigo}" class="config-label">Color</label>
-            <p class="config-input-help">${colorFijo ? "Color identificativo fijo del sistema." : "Color usado para identificarlo visualmente."}</p>
-            <div class="config-color-preview-row">
-              <span class="config-color-swatch" style="background: ${tipo.color || '#9e9e9e'}" aria-hidden="true"></span>
-              <span class="config-color-value">${tipo.color || '#9e9e9e'}</span>
-            </div>
-            <input type="color" id="config-color-${codigo}" class="config-input-especial config-input-color" value="${tipo.color || '#9e9e9e'}" data-codigo="${codigo}" data-prop="color"${colorFijo ? ' disabled title="Color fijo del sistema"' : ''}>
-          </div>
-        </div>
-      `;
-      container.appendChild(tarjeta);
-    }
-
-    if (huboEliminaciones) {
-      this.guardarConfiguracion();
-      this.actualizarTiposTurno();
-    }
-  }
-
-  /**
-   * Genera las tarjetas de recargos
-   */
-  generarTarjetasRecargos() {
-    const grid = document.getElementById("config-recargos-group");
-    if (!grid) return;
-    grid.innerHTML = "";
-
-    const recargos = ["recargoNocturno", "recargoFestivo", "recargoNocturnoFestivo"];
-
-    recargos.forEach((key) => {
-      const config = this.configuracion[key];
-      const tarjeta = this.crearTarjetaConcepto(key, config);
-      grid.appendChild(tarjeta);
-    });
-  }
-
-  /**
-   * Genera las tarjetas de horas extras
-   */
-  generarTarjetasExtras() {
-    const grid = document.getElementById("config-extras-group");
-    if (!grid) return;
-    grid.innerHTML = "";
-
-    const extras = [
-      "extraDiurna",
-      "extraNocturna",
-      "extraDiurnaFestiva",
-      "extraNocturnaFestiva",
-    ];
-
-    extras.forEach((key) => {
-      const config = this.configuracion[key];
-      const tarjeta = this.crearTarjetaConcepto(key, config);
-      grid.appendChild(tarjeta);
-    });
-  }
-
-  _obtenerMetaConcepto(key) {
-    const conceptos = {
-      recargoNocturno: {
-        icono: "🌙",
-        titulo: "Recargo Nocturno",
-        descripcion: "Aplica el recargo de trabajo nocturno y define el horario de inicio y fin.",
-        codigoExportacion: "recargoNocturno",
-        color: "#4338ca",
-        estado: "Activo",
-        mostrarHorario: true,
-      },
-      recargoFestivo: {
-        icono: "🎊",
-        titulo: "Recargo Festivo Diurno",
-        descripcion: "Recargo aplicado durante días festivos en horario diurno.",
-        codigoExportacion: "recargoFestivoDiurno",
-        color: "#0ea5e9",
-        estado: "Activo",
-      },
-      recargoNocturnoFestivo: {
-        icono: "🌌",
-        titulo: "Recargo Festivo Nocturno",
-        descripcion: "Recargo aplicado durante días festivos en horario nocturno.",
-        codigoExportacion: "recargoFestivoNocturno",
-        color: "#7c3aed",
-        estado: "Activo",
-      },
-      extraDiurna: {
-        icono: "☀",
-        titulo: "Hora Extra Diurna",
-        descripcion: "Horas extras trabajadas en horario diurno.",
-        codigoExportacion: "horasExtrasDiurnas",
-        color: "#ea580c",
-        estado: "Activo",
-      },
-      extraNocturna: {
-        icono: "🌙",
-        titulo: "Hora Extra Nocturna",
-        descripcion: "Horas extras trabajadas en horario nocturno.",
-        codigoExportacion: "horasExtrasNocturnas",
-        color: "#9333ea",
-        estado: "Activo",
-      },
-      extraDiurnaFestiva: {
-        icono: "🌤",
-        titulo: "Hora Extra Festiva Diurna",
-        descripcion: "Horas extras diurnas en día festivo.",
-        codigoExportacion: "horasExtrasFestivasDiurnas",
-        color: "#dc2626",
-        estado: "Activo",
-      },
-      extraNocturnaFestiva: {
-        icono: "🌃",
-        titulo: "Hora Extra Festiva Nocturna",
-        descripcion: "Horas extras nocturnas en día festivo.",
-        codigoExportacion: "horasExtrasFestivasNocturnas",
-        color: "#be185d",
-        estado: "Activo",
-      },
-    };
-
-    return conceptos[key] || {
-      icono: "⚙️",
-      titulo: this._formatarNombreConfig(key),
-      descripcion: "Ajusta este concepto en la configuración del sistema.",
-      codigoExportacion: key,
-      color: "#334155",
-      estado: "Activo",
-      mostrarHorario: false,
-    };
-  }
-
-  crearTarjetaConcepto(key, config) {
-    const metadata = this._obtenerMetaConcepto(key);
-    const valorPorcentaje =
-      Number.isFinite(config?.porcentaje) ? Number(config.porcentaje) : 0;
-    const codigoExportacion =
-      this.configuracion.codigoExportacion?.[metadata.codigoExportacion] || "";
-    const tarjeta = document.createElement("div");
-    tarjeta.className = "config-card config-concept-card";
-    tarjeta.style.setProperty("--concept-color", metadata.color);
-
-    tarjeta.innerHTML = `
-      <div class="config-card-header">
-        <div class="config-card-icon" aria-hidden="true">${metadata.icono}</div>
-        <div class="config-card-heading">
-          <h3 class="config-card-title">${metadata.titulo}</h3>
-          <p class="config-card-description">${metadata.descripcion}</p>
-          <div class="config-card-meta-row">
-            <span class="config-meta-item">
-              <span class="config-meta-label">Color</span>
-              <span class="config-meta-value" title="${metadata.color}">
-                <span class="config-color-dot" aria-hidden="true"></span>
-                ${metadata.color}
-              </span>
-            </span>
-            <span class="config-meta-item">
-              <span class="config-meta-label">Código interno</span>
-              <span class="config-meta-value" title="${metadata.codigoExportacion}">${metadata.codigoExportacion}</span>
-            </span>
-          </div>
-        </div>
-        <span class="status-pill" aria-label="Estado del concepto">${metadata.estado}</span>
-      </div>
-      <div class="config-card-body">
-        <div class="config-input-row">
-          <div class="config-input-group">
-            <label for="config-porcentaje-${key}" class="config-label">Porcentaje</label>
-            <p class="config-input-help">Define el porcentaje aplicado al concepto.</p>
-            <div class="config-input-with-suffix">
-              <input type="number" id="config-porcentaje-${key}" class="config-input" value="${valorPorcentaje}" step="1" min="0" max="500" placeholder="Ej. 35" required>
-              <span class="input-suffix">%</span>
-            </div>
-          </div>
-          <div class="config-input-group">
-            <label for="config-codigo-${key}" class="config-label">Código de exportación</label>
-            <p class="config-input-help">Usa el código oficial para el archivo de nómina.</p>
-            <input type="text" id="config-codigo-${key}" class="config-input config-input-codigo-export" value="${codigoExportacion}" data-codigo-key="${metadata.codigoExportacion}" maxlength="5" pattern="\\d{2,5}" inputmode="numeric" placeholder="Ej. 045" required>
-          </div>
-        </div>
-        ${metadata.mostrarHorario ? `
-          <div class="config-input-row config-time-row">
-            <div class="config-input-group">
-              <label for="config-inicio-recargoNocturno" class="config-label">Inicio nocturno</label>
-              <p class="config-input-help">Hora inicial para aplicar recargo nocturno.</p>
-              <input type="time" id="config-inicio-recargoNocturno" class="config-input" value="${config.inicio || "19:00"}">
-            </div>
-            <div class="config-input-group">
-              <label for="config-fin-recargoNocturno" class="config-label">Fin nocturno</label>
-              <p class="config-input-help">Hora final del rango nocturno.</p>
-              <input type="time" id="config-fin-recargoNocturno" class="config-input" value="${config.fin || "06:00"}">
-            </div>
-          </div>
-        ` : ""}
-      </div>
-    `;
-
-    return tarjeta;
-  }
-
-
-  /**
-   * Configura los eventos para el panel de configuración
-   */
-  configurarEventosConfiguracion() {
-    const btnAddShift = document.getElementById("btn-add-shift");
-    if (btnAddShift) {
-        btnAddShift.addEventListener("click", () => this.agregarNuevoTurnoDinamico());
-    }
-    // Evento para restaurar valores por defecto
-    const btnResetConfig = document.getElementById("btn-reset-config");
-    if (btnResetConfig) {
-      btnResetConfig.addEventListener("click", () => {
-        this.restaurarConfiguracionPorDefecto();
-      });
-    }
-
-    // Eventos para inputs de configuración
-    document.querySelectorAll(".config-input").forEach((input) => {
-      input.addEventListener("input", () => {
-        this.actualizarConfiguracionEnTiempoReal();
-      });
-    });
-
-    // Eventos para inputs de horario nocturno
-    const inicioNocturno = document.getElementById("config-inicio-recargoNocturno");
-    const finNocturno = document.getElementById("config-fin-recargoNocturno");
-    const porcentajeNocturno = document.getElementById("config-porcentaje-recargoNocturno");
-
-    if (inicioNocturno) {
-      inicioNocturno.addEventListener("change", () => {
-        this.actualizarConfiguracionEnTiempoReal();
-      });
-    }
-    if (finNocturno) {
-      finNocturno.addEventListener("change", () => {
-        this.actualizarConfiguracionEnTiempoReal();
-      });
-    }
-    if (porcentajeNocturno) {
-      porcentajeNocturno.addEventListener("input", () => {
-        this.actualizarConfiguracionEnTiempoReal();
-      });
-    }
-
-    // Eventos para la sección de tipos de turno especiales
-    const container = document.getElementById(
-      "config-tipos-turno-especiales-container"
-    );
-    if (container) {
-      container.addEventListener("input", (e) => {
-        if (e.target.classList.contains("config-input-especial")) {
-          this.actualizarConfiguracionEnTiempoReal();
-        }
-      });
-
-      container.addEventListener("click", (e) => {
-        if (e.target.classList.contains("btn-delete-tipo-turno")) {
-          const codigo = e.target.dataset.codigo;
-          if (this._esConceptoConColorFijo(codigo)) {
-            alert(`El concepto "${codigo}" es un concepto base del sistema y no se puede eliminar.`);
-            return;
-          }
-          if (
-            confirm(
-              `¿Estás seguro de que quieres eliminar el concepto "${codigo}"?`
-            )
-          ) {
-            delete this.configuracion.tiposTurnoEspeciales[codigo];
-            this.guardarConfiguracion();
-            this.actualizarTiposTurno();
-            this.generarTarjetasTiposTurnoEspeciales();
-          }
-        }
-      });
-    }
-
-    const btnAgregar = document.getElementById("btn-agregar-tipo-turno");
-    if (btnAgregar) {
-      btnAgregar.addEventListener("click", () =>
-        this.agregarNuevoTipoTurnoEspecial()
-      );
-    }
-  }
-
-  agregarNuevoTipoTurnoEspecial() {
-    const codigo = prompt(
-      "Ingrese un código corto para el nuevo concepto (ej. LUTO, PNR para permiso no remunerado). Debe ser único y sin espacios."
-    );
-    if (!codigo || codigo.trim() === "") return;
-
-    const codigoNormalizado = codigo.trim().toUpperCase();
-    if (this.tiposTurno[codigoNormalizado]) {
-      alert("El código ya existe. Por favor, ingrese un código único.");
-      return;
-    }
-
-    const nombre = prompt(
-      `Ingrese el nombre completo para el concepto "${codigoNormalizado}" (ej. Permiso No Remunerado):`
-    );
-    if (!nombre || nombre.trim() === "") return;
-
-    const horas = prompt(
-      `Ingrese las horas equivalentes para "${nombre}". Use 0 si no suma horas.`
-    );
-    const horasFloat = parseFloat(horas);
-    if (isNaN(horasFloat)) {
-      alert("Por favor, ingrese un número válido para las horas.");
-      return;
-    }
-
-    this.configuracion.tiposTurnoEspeciales[codigoNormalizado] = {
-      nombre: nombre.trim(),
-      horas: horasFloat,
-      descripcion: nombre.trim(),
-      color: "#7E57C2",
-    };
-
-    this.guardarConfiguracion();
-    this.actualizarTiposTurno();
-    this.generarTarjetasTiposTurnoEspeciales();
-  }
-
-  /**
-   * Restaura la configuración por defecto
-   */
-  restaurarConfiguracionPorDefecto() {
-    if (
-      confirm(
-        "¿Estás seguro de que quieres restaurar todos los valores por defecto?"
-      )
-    ) {
-      this.configuracion = {
-        recargoNocturno: { porcentaje: 35, inicio: "19:00", fin: "06:00" },
-        recargoFestivo: { porcentaje: 90 },
-        recargoNocturnoFestivo: { porcentaje: 125 },
-        extraDiurna: { porcentaje: 25 },
-        extraNocturna: { porcentaje: 75 },
-        extraDiurnaFestiva: { porcentaje: 115 },
-        extraNocturnaFestiva: { porcentaje: 165 },
-        tiposTurnoEspeciales: this._conceptosPorDefecto(),
-        versionConceptos: 3,
-        // Se conservan los turnos dinámicos: restaurar solo afecta recargos y conceptos
-        turnosDinamicos: this.configuracion.turnosDinamicos,
-        codigoExportacion: {
-          horasExtrasDiurnas: "045",
-          horasExtrasNocturnas: "046",
-          recargoFestivoDiurno: "011",
-          recargoFestivoNocturno: "012",
-          horasExtrasFestivasDiurnas: "047",
-          horasExtrasFestivasNocturnas: "048",
-          recargoNocturno: "010",
-        },
-      };
-      this.guardarConfiguracion();
-      this.actualizarTiposTurno();
-      this.generarTarjetasRecargos();
-      this.generarTarjetasExtras();
-      this.generarTarjetasTiposTurnoEspeciales();
-
-      // Mostrar notificación de éxito
-      this.mostrarNotificacion(
-        "Configuración restaurada exitosamente",
-        "success"
-      );
-    }
-  }
-
-  /**
-   * Actualiza la configuración en tiempo real
-   */
-  actualizarConfiguracionEnTiempoReal() {
-    const huboLimpieza = this._eliminarConceptosObsoletos(this.configuracion);
-    if (huboLimpieza) {
-      this.guardarConfiguracion();
-      this.actualizarTiposTurno();
-      this.generarTarjetasTiposTurnoEspeciales();
-    }
-
-    // Actualizar recargos
-    const recargos = ["recargoFestivo", "recargoNocturnoFestivo"];
-    recargos.forEach((key) => {
-      const input = document.getElementById(`config-porcentaje-${key}`);
-      if (input) {
-        this.configuracion[key].porcentaje = parseFloat(input.value) || 0;
-      }
-    });
-
-    // Actualizar extras
-    const extras = [
-      "extraDiurna",
-      "extraNocturna",
-      "extraDiurnaFestiva",
-      "extraNocturnaFestiva",
-    ];
-    extras.forEach((key) => {
-      const input = document.getElementById(`config-porcentaje-${key}`);
-      if (input) {
-        this.configuracion[key].porcentaje = parseFloat(input.value) || 0;
-      }
-    });
-
-    // Actualizar horario nocturno
-    const inicioInput = document.getElementById(
-      "config-inicio-recargoNocturno"
-    );
-    const finInput = document.getElementById("config-fin-recargoNocturno");
-    const porcentajeInput = document.getElementById(
-      "config-porcentaje-recargoNocturno"
-    );
-
-    if (inicioInput)
-      this.configuracion.recargoNocturno.inicio = inicioInput.value;
-    if (finInput) this.configuracion.recargoNocturno.fin = finInput.value;
-    if (porcentajeInput)
-      this.configuracion.recargoNocturno.porcentaje =
-        parseFloat(porcentajeInput.value) || 0;
-
-    // Actualizar tipos de turno especiales
-    document.querySelectorAll(".config-input-especial").forEach((input) => {
-      const codigo = input.dataset.codigo;
-      const prop = input.dataset.prop;
-      if (this.configuracion.tiposTurnoEspeciales[codigo]) {
-        if (prop === "horas") {
-          this.configuracion.tiposTurnoEspeciales[codigo][prop] =
-            parseFloat(input.value) || 0;
-        } else {
-          this.configuracion.tiposTurnoEspeciales[codigo][prop] = input.value;
-        }
-      }
-    });
-
-    // Actualizar códigos de exportación
-    document.querySelectorAll('.config-input-codigo-export').forEach((input) => {
-      const key = input.dataset.codigoKey;
-      if (key) {
-        this.configuracion.codigoExportacion[key] = input.value.replace(/\D/g, "").trim();
-      }
-    });
-
-    // Recalcular tipos de turno y actualizar estilos visibles (por ejemplo al cambiar color)
-    this.actualizarTiposTurno();
-
-    // Actualizar selectores y badges visibles
-    document.querySelectorAll('.selector-turno').forEach(s => {
-      try {
-        this.actualizarEstiloSelector(s);
-        const wrapper = s.closest('.selector-wrapper');
-        if (wrapper) {
-          const vs = wrapper.querySelector('.custom-select-value');
-          if (vs) this._updateCustomValue(s, vs);
-        }
-      } catch (e) {}
-    });
-
-    // Actualizar previews de color en los tipos de turno especiales
-    document.querySelectorAll('.config-card').forEach((card) => {
-      const colorInput = card.querySelector('.config-input-color');
-      const swatch = card.querySelector('.config-color-swatch');
-      const valueLabel = card.querySelector('.config-color-value');
-      const headerBadge = card.querySelector('.config-card-color-badge');
-      if (colorInput && swatch) {
-        const color = colorInput.value || '#9e9e9e';
-        swatch.style.background = color;
-        if (valueLabel) valueLabel.textContent = color;
-        if (headerBadge) headerBadge.style.background = color;
-        card.style.setProperty("--concept-color", color);
-      }
-    });
-  }
-
-  /**
-   * Muestra una notificación
-   */
   mostrarNotificacion(mensaje, tipo = "info") {
-    // Crear elemento de notificación
+    if (typeof document === "undefined" || !document.body) return;
     const notificacion = document.createElement("div");
-    notificacion.className = `config-notification config-notification-${tipo}`;
-    notificacion.innerHTML = `
-      <span class="notification-icon">${tipo === "success" ? "✅" : "ℹ️"}</span>
-      <span class="notification-text">${mensaje}</span>
-    `;
-
-    // Agregar estilos si no existen
-    if (!document.getElementById("config-notification-styles")) {
-      const styles = document.createElement("style");
-      styles.id = "config-notification-styles";
-      styles.textContent = `
-        .config-notification {
-          position: fixed;
-          top: 20px;
-          right: 20px;
-          background: white;
-          padding: 1rem 1.5rem;
-          border-radius: 10px;
-          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-          z-index: 10000;
-          animation: slideIn 0.3s ease;
-        }
-        .config-notification-success {
-          border-left: 4px solid #22c55e;
-        }
-        .config-notification-info {
-          border-left: 4px solid #3b82f6;
-        }
-        @keyframes slideIn {
-          from { transform: translateX(100%); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-      `;
-      document.head.appendChild(styles);
-    }
-
+    notificacion.className = `aviso-flotante aviso-flotante-${tipo}`;
+    notificacion.setAttribute("role", tipo === "error" ? "alert" : "status");
+    notificacion.textContent = mensaje;
     document.body.appendChild(notificacion);
 
-    // Remover después de 3 segundos
+    // Se retira sola después de unos segundos
     setTimeout(() => {
-      notificacion.style.animation = "slideIn 0.3s ease reverse";
-      setTimeout(() => {
-        if (notificacion.parentNode) {
-          notificacion.parentNode.removeChild(notificacion);
-        }
-      }, 300);
-    }, 3000);
+      notificacion.classList.add("saliendo");
+      setTimeout(() => notificacion.remove(), 250);
+    }, tipo === "error" ? 5000 : 3500);
   }
 
   _formatarNombreConfig(key) {
@@ -2152,18 +1393,7 @@ class SistemaTurnosMejorado {
   }
 
   actualizarConfiguracionDesdeFormulario() {
-    // Actualizar la configuración en tiempo real (ya se hace automáticamente)
-    this.actualizarConfiguracionEnTiempoReal();
-    this.actualizarTiposTurno();
-
-    // Guardar la configuración
-    this.guardarConfiguracion();
-
-    // Mostrar notificación de éxito
-    this.mostrarNotificacion("Configuración guardada exitosamente", "success");
-
-    // Navegar de vuelta
-    this.navegarA("seccion-configuracion");
+    return this.guardarConfiguracionSistema();
   }
 
   /**
@@ -2223,7 +1453,7 @@ class SistemaTurnosMejorado {
       );
     document
       .getElementById("btn-cancelar-sistema-config")
-      .addEventListener("click", () => this.navegarA("seccion-configuracion"));
+      .addEventListener("click", () => this.salirConfiguracionSistema());
 
     // Eventos para manejar el tipo de almuerzo
     document
@@ -2322,7 +1552,12 @@ class SistemaTurnosMejorado {
     document.getElementById("seccion-sistema-configuracion").style.display =
       "none";
     document.getElementById("seccion-instructivo").style.display = "none";
+    ["seccion-empleados", "seccion-historial"].forEach((id) => {
+      const s = document.getElementById(id);
+      if (s) s.style.display = "none";
+    });
 
+    if (seccionId === "seccion-sistema-configuracion") this.abrirConfiguracionSistema();
     document.getElementById(seccionId).style.display = "block";
     this._actualizarPasos(seccionId);
     window.scrollTo(0, 0);
@@ -2394,18 +1629,6 @@ class SistemaTurnosMejorado {
     input.addEventListener("keydown", onKey);
   }
 
-  validarClaveConfiguracion(valor) {
-    return valor === SistemaTurnosMejorado.CLAVE_CONFIGURACION;
-  }
-
-  _configAutorizada() {
-    if (this._configAutorizadaMemoria) return true;
-    try { return sessionStorage.getItem("configAutorizada") === "1"; } catch (e) { return false; }
-  }
-
-  /**
-   * Deja solo dígitos en un documento (sin espacios, letras ni símbolos). Conserva ceros iniciales.
-   */
   normalizarDocumento(valor) {
     return String(valor || "").replace(/\D/g, "");
   }
@@ -2459,7 +1682,7 @@ class SistemaTurnosMejorado {
       .catch(error => {
         contenedor.innerHTML = `
           <div style="color: #721c24; padding: 20px; border: 1px solid #f5c6cb; border-radius: 8px; background: #f8d7da;">
-            <h3>❌ Error al cargar el manual</h3>
+            <h3>No se pudo cargar el manual</h3>
             <p><strong>Archivo buscado:</strong> <code>archivos/instructivo.md</code></p>
             <p><strong>Error:</strong> ${error.message}</p>
             <p>Para resolver este problema, ejecute la aplicación desde un servidor local.</p>
@@ -2689,8 +1912,9 @@ class SistemaTurnosMejorado {
     this.borrarEstadoProgramacion();
     this._ocultarAvisoProgramacionGuardada();
 
-    // Siempre abrir el modal para ingresar empleados
-    this.abrirModalEmpleado();
+    // Si hay empleados guardados se eligen de la lista; si no, se escriben uno a uno
+    if (typeof this.leerMaestro === "function" && this.leerMaestro().length) this.abrirModalElegirEmpleados();
+    else this.abrirModalEmpleado();
 
     this.mostrarFormularioTurnos();
     this.navegarA("seccion-turnos");
@@ -2753,106 +1977,6 @@ class SistemaTurnosMejorado {
 
   /**
    * Determina si una fecha es festivo (domingo o festivo predefinido).
-   */
-  esFestivo(fecha) {
-    if (fecha.getDay() === 0) {
-      return true; // Los domingos siempre son festivos.
-    }
-    return this._festivosDelAnio(fecha.getFullYear()).has(this._fechaKey(fecha));
-  }
-
-  /**
-   * Nombre del festivo de una fecha (null si no es festivo nacional).
-   */
-  nombreFestivo(fecha) {
-    return this._festivosDelAnio(fecha.getFullYear()).get(this._fechaKey(fecha)) || null;
-  }
-
-  /**
-   * Festivos de un año como Map("YYYY-MM-DD" → nombre), con caché.
-   */
-  _festivosDelAnio(anio) {
-    if (!this._festivosPorAnio) this._festivosPorAnio = new Map();
-    if (!this._festivosPorAnio.has(anio)) {
-      const mapa = new Map();
-      this.calcularFestivosColombia(anio).forEach(({ fecha, nombre }) => {
-        const key = this._fechaKey(fecha);
-        mapa.set(key, mapa.has(key) ? `${mapa.get(key)} / ${nombre}` : nombre);
-      });
-      this._festivosPorAnio.set(anio, mapa);
-    }
-    return this._festivosPorAnio.get(anio);
-  }
-
-  /**
-   * Domingo de Pascua (algoritmo gregoriano anónimo de Meeus/Jones/Butcher).
-   */
-  _domingoDePascua(anio) {
-    const a = anio % 19;
-    const b = Math.floor(anio / 100);
-    const c = anio % 100;
-    const d = Math.floor(b / 4);
-    const e = b % 4;
-    const f = Math.floor((b + 8) / 25);
-    const g = Math.floor((b - f + 1) / 3);
-    const h = (19 * a + b - d - g + 15) % 30;
-    const i = Math.floor(c / 4);
-    const k = c % 4;
-    const l = (32 + 2 * e + 2 * i - h - k) % 7;
-    const m = Math.floor((a + 11 * h + 22 * l) / 451);
-    const mes = Math.floor((h + l - 7 * m + 114) / 31);
-    const dia = ((h + l - 7 * m + 114) % 31) + 1;
-    return new Date(anio, mes - 1, dia);
-  }
-
-  /**
-   * Festivos nacionales de Colombia para un año.
-   * - Fijos: se celebran el mismo día.
-   * - Ley Emiliani: se trasladan al lunes siguiente si no caen en lunes.
-   * - Movibles según la Pascua (algunos también se trasladan al lunes).
-   */
-  calcularFestivosColombia(anio) {
-    const fecha = (mes, dia) => new Date(anio, mes - 1, dia);
-    const alLunes = (d) => {
-      const r = new Date(d);
-      const dia = r.getDay();
-      if (dia !== 1) r.setDate(r.getDate() + ((8 - dia) % 7));
-      return r;
-    };
-    const desdePascua = (dias) => {
-      const r = this._domingoDePascua(anio);
-      r.setDate(r.getDate() + dias);
-      return r;
-    };
-
-    const festivos = [
-      { fecha: fecha(1, 1), nombre: "Año Nuevo" },
-      { fecha: alLunes(fecha(1, 6)), nombre: "Reyes Magos" },
-      { fecha: alLunes(fecha(3, 19)), nombre: "San José" },
-      { fecha: desdePascua(-3), nombre: "Jueves Santo" },
-      { fecha: desdePascua(-2), nombre: "Viernes Santo" },
-      { fecha: fecha(5, 1), nombre: "Día del Trabajo" },
-      { fecha: alLunes(desdePascua(39)), nombre: "Ascensión del Señor" },
-      { fecha: alLunes(desdePascua(60)), nombre: "Corpus Christi" },
-      { fecha: alLunes(desdePascua(68)), nombre: "Sagrado Corazón de Jesús" },
-      { fecha: alLunes(fecha(6, 29)), nombre: "San Pedro y San Pablo" },
-      { fecha: fecha(7, 20), nombre: "Día de la Independencia" },
-      { fecha: fecha(8, 7), nombre: "Batalla de Boyacá" },
-      { fecha: alLunes(fecha(8, 15)), nombre: "Asunción de la Virgen" },
-      { fecha: alLunes(fecha(10, 12)), nombre: "Día de la Raza" },
-      { fecha: alLunes(fecha(11, 1)), nombre: "Todos los Santos" },
-      { fecha: alLunes(fecha(11, 11)), nombre: "Independencia de Cartagena" },
-      { fecha: fecha(12, 8), nombre: "Inmaculada Concepción" },
-      { fecha: fecha(12, 25), nombre: "Navidad" },
-    ];
-    // Día de la Virgen de Chiquinquirá (9 de julio, trasladable al lunes): festivo desde 2026
-    if (anio >= 2026) festivos.push({ fecha: alLunes(fecha(7, 9)), nombre: "Virgen de Chiquinquirá" });
-    return festivos.sort((x, y) => x.fecha - y.fecha);
-  }
-
-
-  /**
-   * Agrega un empleado a la estructura de datos y genera su calendario.
    */
   agregarEmpleado(documento, nombre, salario, fechaInicio, fechaFin) {
     if (this.empleados.has(documento)) {
@@ -2950,6 +2074,11 @@ class SistemaTurnosMejorado {
         return;
     }
 
+    if (salario < this.salarioMinimo() && !confirm(`El salario ($ ${this._formatoPesos(salario)}) es menor al salario mínimo ($ ${this._formatoPesos(this.salarioMinimo())}). ¿Desea guardarlo así?`)) {
+        document.getElementById('modal-salario').focus();
+        return;
+    }
+
     if (fechaInicio > fechaFin) {
         alert('La fecha de inicio del empleado debe ser anterior o igual a la fecha de fin.');
         return;
@@ -2960,6 +2089,14 @@ class SistemaTurnosMejorado {
 
     if (this.agregarEmpleado(documento, nombre, salario, fechaInicio, fechaFin)) {
         this.empleadosAgregados++;
+        const guardarEnMaestro = document.getElementById('modal-guardar-maestro');
+        if (guardarEnMaestro?.checked && typeof this.guardarEmpleadoMaestro === "function") {
+          const previo = this.buscarEnMaestro(documento);
+          this.guardarEmpleadoMaestro({ documento, nombre, salario, cargo: previo?.cargo || "" });
+          this._actualizarListaSugerencias();
+        }
+        const ayuda = document.getElementById('ayuda-maestro');
+        if (ayuda) ayuda.textContent = '';
         this._mostrarErrorDocumento('');
         this.mostrarFormularioTurnos(); // Redibuja toda la sección
         this.guardarEstadoProgramacion();
@@ -3025,6 +2162,11 @@ class SistemaTurnosMejorado {
 
     if (!nombre || !salario || !fechaInicio || !fechaFin) {
         alert('Todos los campos son obligatorios.');
+        return;
+    }
+
+    if (salario < this.salarioMinimo() && !confirm(`El salario ($ ${this._formatoPesos(salario)}) es menor al salario mínimo ($ ${this._formatoPesos(this.salarioMinimo())}). ¿Desea guardarlo así?`)) {
+        document.getElementById('modal-salario').focus();
         return;
     }
 
@@ -3191,6 +2333,7 @@ class SistemaTurnosMejorado {
         acciones.innerHTML = `
             <span class="estado-guardado" id="estado-guardado-${empleado.documento}"></span>
             <div class="empleado-acciones-botones">
+                <button type="button" class="btn-copiar-turnos" data-copiar-turnos="${this._escaparHTML(empleado.documento)}">Copiar turnos de…</button>
                 <button type="button" class="btn-pre-guardar-individual">Pre-guardar</button>
                 <button type="button" class="btn-ver-resultados-individual">Ver resultados de ${this._escaparHTML(empleado.nombre)}</button>
             </div>
@@ -3407,7 +2550,7 @@ class SistemaTurnosMejorado {
         ? new Date(empleado.guardadoEn).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" })
         : "";
       el.className = "estado-guardado estado-ok";
-      el.textContent = `✔ Guardado${hora ? ` (${hora})` : ""}`;
+      el.textContent = `Guardado${hora ? ` (${hora})` : ""}`;
     } else {
       el.className = "estado-guardado";
       el.textContent = "Sin guardar";
@@ -3450,172 +2593,6 @@ class SistemaTurnosMejorado {
 
   // ─── Persistencia de la programación (localStorage) ────────────────────────
 
-  static get CLAVE_PROGRAMACION() {
-    return "programacionTurnos_v1";
-  }
-
-  /**
-   * Serializa período, alimentación y empleados con sus turnos (datos reales, no la vista).
-   */
-  serializarProgramacion() {
-    const leer = (id) => (typeof document !== "undefined" && document.getElementById(id)) ? document.getElementById(id).value : "";
-    return {
-      version: 1,
-      guardadoEn: new Date().toISOString(),
-      periodo: {
-        fechaInicio: leer("fecha-inicio"),
-        fechaFin: leer("fecha-fin"),
-        numeroEmpleados: this.numeroEmpleadosDefinido,
-        salario: leer("salario-mensual"),
-      },
-      almuerzo: this.configuracionAlmuerzo || null,
-      empleados: Array.from(this.empleados.values()).map((emp) => ({
-        documento: emp.documento,
-        nombre: emp.nombre,
-        salario: emp.salario,
-        fechaInicio: emp.fechaInicio,
-        fechaFin: emp.fechaFin,
-        preGuardado: Boolean(emp.preGuardado),
-        guardadoEn: emp.guardadoEn || null,
-        turnos: Object.fromEntries(emp.turnosGuardados),
-      })),
-    };
-  }
-
-  guardarEstadoProgramacion() {
-    try {
-      if (this.empleados.size === 0) {
-        localStorage.removeItem(SistemaTurnosMejorado.CLAVE_PROGRAMACION);
-        return true;
-      }
-      localStorage.setItem(
-        SistemaTurnosMejorado.CLAVE_PROGRAMACION,
-        JSON.stringify(this.serializarProgramacion())
-      );
-      return true;
-    } catch (e) {
-      console.error("No se pudo guardar la programación:", e);
-      return false;
-    }
-  }
-
-  leerEstadoProgramacion() {
-    try {
-      const crudo = localStorage.getItem(SistemaTurnosMejorado.CLAVE_PROGRAMACION);
-      if (!crudo) return null;
-      const datos = JSON.parse(crudo);
-      return datos && Array.isArray(datos.empleados) && datos.empleados.length ? datos : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  borrarEstadoProgramacion() {
-    try { localStorage.removeItem(SistemaTurnosMejorado.CLAVE_PROGRAMACION); } catch (e) {}
-  }
-
-  /**
-   * Reconstruye empleados y turnos desde un estado serializado (sin tocar la pantalla).
-   */
-  restaurarProgramacionDesdeDatos(datos) {
-    this.empleados.clear();
-    this.filtroResultados = null;
-    this.numeroEmpleadosDefinido = datos.periodo?.numeroEmpleados || datos.empleados.length;
-    if (datos.almuerzo) this.configuracionAlmuerzo = datos.almuerzo;
-    datos.empleados.forEach((e) => {
-      const documento = this.normalizarDocumento(e.documento);
-      if (!documento) return;
-      const inicio = new Date(`${e.fechaInicio}T00:00:00`);
-      const fin = new Date(`${e.fechaFin}T00:00:00`);
-      this.empleados.set(documento, {
-        documento,
-        nombre: e.nombre,
-        salario: Number(e.salario) || 0,
-        fechaInicio: e.fechaInicio,
-        fechaFin: e.fechaFin,
-        semanas: this.generarSemanas(inicio, fin),
-        resultados: null,
-        preGuardado: Boolean(e.preGuardado),
-        guardadoEn: e.guardadoEn || null,
-        cambiosSinGuardar: false,
-        turnosGuardados: new Map(Object.entries(e.turnos || {})),
-      });
-    });
-    this.empleadosAgregados = this.empleados.size;
-    return this.empleados.size;
-  }
-
-  /**
-   * Restaura en pantalla la programación guardada y abre la sección de turnos.
-   */
-  continuarProgramacionGuardada() {
-    const datos = this.leerEstadoProgramacion();
-    if (!datos) {
-      this._ocultarAvisoProgramacionGuardada();
-      return;
-    }
-    const p = datos.periodo || {};
-    if (p.fechaInicio) document.getElementById("fecha-inicio").value = p.fechaInicio;
-    if (p.fechaFin) document.getElementById("fecha-fin").value = p.fechaFin;
-    if (p.numeroEmpleados) document.getElementById("numero-empleados").value = p.numeroEmpleados;
-    if (p.salario) document.getElementById("salario-mensual").value = p.salario;
-    this.mostrarDiaSemana(document.getElementById("fecha-inicio").value, "dia-semana-inicio");
-    this.mostrarDiaSemana(document.getElementById("fecha-fin").value, "dia-semana-fin");
-    this._aplicarAlmuerzoEnFormulario(datos.almuerzo);
-
-    this.restaurarProgramacionDesdeDatos(datos);
-    this.actualizarTiposTurno();
-    this._ocultarAvisoProgramacionGuardada();
-    this.mostrarFormularioTurnos();
-    this.navegarA("seccion-turnos");
-    this.mostrarNotificacion(`Programación recuperada: ${this.empleados.size} empleado(s).`, "success");
-  }
-
-  _aplicarAlmuerzoEnFormulario(almuerzo) {
-    if (!almuerzo || typeof document === "undefined") return;
-    const radio = document.querySelector(`input[name="tipo-almuerzo"][value="${almuerzo.tipo}"]`);
-    if (radio) radio.checked = true;
-    if (almuerzo.tipo === "predefinido") {
-      const tiempo = document.querySelector(`input[name="tiempo-almuerzo"][value="${almuerzo.tiempoEnHoras}"]`);
-      if (tiempo) tiempo.checked = true;
-    }
-    if (almuerzo.tipo === "personalizado") {
-      if (almuerzo.inicio) document.getElementById("inicio-almuerzo").value = almuerzo.inicio;
-      if (almuerzo.fin) document.getElementById("fin-almuerzo").value = almuerzo.fin;
-    }
-    this.manejarTipoAlmuerzo(almuerzo.tipo);
-  }
-
-  _mostrarAvisoProgramacionGuardada() {
-    const aviso = document.getElementById("aviso-programacion-guardada");
-    const datos = this.leerEstadoProgramacion();
-    if (!aviso || !datos) return;
-    const p = datos.periodo || {};
-    const fecha = datos.guardadoEn
-      ? new Date(datos.guardadoEn).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })
-      : "";
-    const formato = (f) => f ? new Date(`${f}T00:00:00`).toLocaleDateString("es-CO") : "—";
-    aviso.querySelector(".aviso-detalle").textContent =
-      `${datos.empleados.length} empleado(s) · Período ${formato(p.fechaInicio)} – ${formato(p.fechaFin)}` +
-      (fecha ? ` · Guardada el ${fecha}` : "");
-    aviso.style.display = "flex";
-    aviso.querySelector(".btn-continuar-programacion").onclick = () => this.continuarProgramacionGuardada();
-    aviso.querySelector(".btn-descartar-programacion").onclick = () => {
-      if (confirm("¿Descartar la programación guardada? Esta acción no se puede deshacer.")) {
-        this.borrarEstadoProgramacion();
-        this._ocultarAvisoProgramacionGuardada();
-      }
-    };
-  }
-
-  _ocultarAvisoProgramacionGuardada() {
-    const aviso = typeof document !== "undefined" ? document.getElementById("aviso-programacion-guardada") : null;
-    if (aviso) aviso.style.display = "none";
-  }
-
-  /**
-   * Actualiza el estilo de un selector de turno según su valor.
-   */
   actualizarEstiloSelector(selector) {
     // Aplica estilos inline basados en la configuración del turno (color, contraste, borde)
     const codigo = selector.value;
@@ -3672,241 +2649,6 @@ class SistemaTurnosMejorado {
   /**
    * Calcula las horas de un turno específico con lógica mejorada
    */
-  calcularHorasTurno(tipoTurno, fecha, horasAcumuladasParaExtras = 0, horasMaximas) {
-    const resultado = {
-      horasOrdinarias: 0,
-      horasNocturnas: 0,
-      horasFestivas: 0,
-      horasNocturnasFestivas: 0,
-      extrasOrdinarias: 0,
-      extrasNocturnas: 0,
-      extrasFestivas: 0,
-      extrasNocturnasFestivas: 0,
-      totalHoras: 0,
-      horasEfectivasParaExtras: 0,
-      horasEquivalentesTope: 0,
-      horasDeuda: 0,
-    };
-
-    const turnoConfig = this.tiposTurno[tipoTurno];
-    if (!turnoConfig || turnoConfig.horas === 0) return resultado;
-
-    const esFestivo = this.esFestivo(fecha);
-    // Calcular horas del turno asegurando que el descuento de alimentación se aplique
-    let horasTurno = turnoConfig.horas;
-    try {
-      const turnoOrig = this.tiposTurno[tipoTurno] || this.configuracion.turnosDinamicos[tipoTurno];
-      const es24h = turnoOrig && turnoOrig.inicio === turnoOrig.fin;
-      const descontar = turnoOrig ? (turnoOrig.descontarAlimentacion !== false) : true;
-      const confAlm = this.configuracionAlmuerzo || (typeof this.obtenerConfiguracionAlmuerzo === 'function' ? this.obtenerConfiguracionAlmuerzo() : { tipo: 'predefinido', tiempoEnHoras: 0.5 });
-      if (turnoOrig && descontar) {
-        horasTurno = this.calcularHorasTurnoConAlmuerzo(turnoOrig.inicio, turnoOrig.fin, confAlm, es24h);
-      } else if (turnoOrig && !descontar) {
-        horasTurno = this.calcularHorasDesdeTiempos(turnoOrig.inicio, turnoOrig.fin, false, 0);
-      }
-    } catch (e) {
-      // En caso de error, fallback a lo que esté guardado
-      horasTurno = turnoConfig.horas;
-    }
-
-    if (this.configuracion.tiposTurnoEspeciales[tipoTurno]) {
-      // Los conceptos especiales NO son horas trabajadas: no generan ordinarias,
-      // extras ni recargos. I/PR/V solo informan las horas que cubren la deuda semanal.
-      const ajusteEspecial = this._obtenerAjusteConceptoEspecial(tipoTurno, fecha.getDay() === 0);
-      resultado.horasEquivalentesTope = ajusteEspecial.horasCubreDeuda || 0;
-      return resultado;
-    }
-
-    const turnosEfectivos = Object.keys(this.configuracion.turnosDinamicos || {}).concat(["M"]);
-    if (turnosEfectivos.includes(tipoTurno)) {
-      resultado.horasEfectivasParaExtras = horasTurno;
-      resultado.totalHoras = horasTurno;
-    }
-
-    const turnoDinamico = this.configuracion.turnosDinamicos[tipoTurno];
-    if (turnoDinamico) {
-      this._procesarTurnoDetallado(
-        resultado,
-        fecha,
-        horasTurno,
-        turnoDinamico.inicio,
-        turnoDinamico.fin,
-        horasAcumuladasParaExtras,
-        horasMaximas,
-        turnoDinamico.descontarAlimentacion !== false
-      );
-    }
-
-    return resultado;
-  }
-
-  _distribuirHoras(
-    horas,
-    esNocturno,
-    esFestivo,
-    resultado,
-    horasAcumuladas,
-    horasMaximas
-  ) {
-    const horasDisponibles = Math.max(0, horasMaximas - horasAcumuladas);
-    const horasOrdinarias = Math.min(horas, horasDisponibles);
-    const horasExtras = horas - horasOrdinarias;
-
-    if (horasOrdinarias > 0) {
-      if (esNocturno && esFestivo)
-        resultado.horasNocturnasFestivas += horasOrdinarias;
-      else if (esNocturno) resultado.horasNocturnas += horasOrdinarias;
-      else if (esFestivo) resultado.horasFestivas += horasOrdinarias;
-      else resultado.horasOrdinarias += horasOrdinarias;
-    }
-
-    if (horasExtras > 0) {
-      if (esNocturno && esFestivo)
-        resultado.extrasNocturnasFestivas += horasExtras;
-      else if (esNocturno) resultado.extrasNocturnas += horasExtras;
-      else if (esFestivo) resultado.extrasFestivas += horasExtras;
-      else resultado.extrasOrdinarias += horasExtras;
-    }
-  }
-
-  /**
-   * Procesa turno de día con acumulado correcto
-   */
-  procesarTurnoDia(resultado, fecha, horasTurno, horasAcumuladas, horasMaximas) {
-    // Mantener compatibilidad: delega al método genérico por tipo
-    this.procesarTurnoPorTipo("D", resultado, fecha, horasTurno, horasAcumuladas, horasMaximas);
-  }
-
-  /**
-   * Lógica centralizada para procesar turnos complejos (Noche, 24H) que pueden cruzar la medianoche.
-   * Itera minuto a minuto para clasificar cada hora correctamente.
-   */
-  _procesarTurnoDetallado(
-    resultado,
-    fecha,
-    horasTurno,
-    inicioTurnoStr,
-    finTurnoStr,
-    horasAcumuladas,
-    horasMaximas,
-    descontarAlimentacion = true
-  ) {
-    const esFestivoInicio = this.esFestivo(fecha);
-    const fechaSiguiente = new Date(fecha);
-    fechaSiguiente.setDate(fecha.getDate() + 1);
-
-    // El día siguiente es festivo si es domingo o está en nuestra lista de festivos.
-    const esFestivoSiguiente = this.esFestivo(fechaSiguiente);
-
-    const { inicio: inicioNocturnoStr, fin: finNocturnoStr } =
-      this.configuracion.recargoNocturno;
-
-    const timeToMinutes = (time) => {
-      const [hours, minutes] = time.split(":").map(Number);
-      return hours * 60 + minutes;
-    };
-
-    // Determinar configuración de alimentación final para este cálculo
-    let confAlm = this.configuracionAlmuerzo || (typeof this.obtenerConfiguracionAlmuerzo === 'function' ? this.obtenerConfiguracionAlmuerzo() : { tipo: 'predefinido', tiempoEnHoras: 0.5 });
-    if (descontarAlimentacion === false) {
-      confAlm = { tipo: 'sin-almuerzo', tiempoEnHoras: 0 };
-    }
-    const es24h = (inicioTurnoStr === finTurnoStr);
-
-    const ctxTurno = this._obtenerContextoAlimentacionTurno(
-      inicioTurnoStr,
-      finTurnoStr,
-      confAlm,
-      es24h
-    );
-
-    if (ctxTurno.inicioEfectivo >= ctxTurno.finProgramado) return;
-
-    const isInLunchAbs = (absMinute) => {
-      for (const w of ctxTurno.ventanasNoLaboradas) {
-        if (absMinute >= w.start && absMinute < w.end) return true;
-      }
-      return false;
-    };
-
-    const inicioNocturnoMin = timeToMinutes(inicioNocturnoStr);
-    const finNocturnoMin = timeToMinutes(finNocturnoStr);
-
-    // Agrupar los minutos trabajados en tramos CRONOLÓGICOS de igual naturaleza
-    // (día del calendario + diurno/nocturno). Así, al cruzar el tope semanal, solo
-    // el tiempo posterior a ese instante exacto se clasifica como extra.
-    const tramos = [];
-    for (let minuto = ctxTurno.inicioEfectivo; minuto < ctxTurno.finProgramado; minuto++) {
-      // Saltar minutos de almuerzo usando ventanas absolutas (ajustadas)
-      if (isInLunchAbs(minuto)) continue;
-      // minutoDelDia: minuto del día 0..1439
-      const minutoDelDia = minuto % (24 * 60);
-      let esNocturno;
-      if (inicioNocturnoMin < finNocturnoMin) {
-        esNocturno = minutoDelDia >= inicioNocturnoMin && minutoDelDia < finNocturnoMin;
-      } else {
-        esNocturno = minutoDelDia >= inicioNocturnoMin || minutoDelDia < finNocturnoMin;
-      }
-      const esDiaSiguiente = minuto >= 24 * 60;
-      const ultimo = tramos[tramos.length - 1];
-      if (ultimo && ultimo.esNocturno === esNocturno && ultimo.esDiaSiguiente === esDiaSiguiente) {
-        ultimo.minutos++;
-      } else {
-        tramos.push({ esNocturno, esDiaSiguiente, minutos: 1 });
-      }
-    }
-
-    let horasAcumuladasLocal = horasAcumuladas;
-    tramos.forEach((tramo) => {
-      const horas = tramo.minutos / 60;
-      this._distribuirHoras(
-        horas,
-        tramo.esNocturno,
-        tramo.esDiaSiguiente ? esFestivoSiguiente : esFestivoInicio,
-        resultado,
-        horasAcumuladasLocal,
-        horasMaximas
-      );
-      horasAcumuladasLocal += horas;
-    });
-  }
-
-  procesarTurnoNoche(resultado, fecha, horasTurno, horasAcumuladas, horasMaximas) {
-    this.procesarTurnoPorTipo("N", resultado, fecha, horasTurno, horasAcumuladas, horasMaximas);
-  }
-
-  procesarTurno24Horas(resultado, fecha, horasTurno, horasAcumuladas, horasMaximas) {
-    this.procesarTurnoPorTipo("24T", resultado, fecha, horasTurno, horasAcumuladas, horasMaximas);
-  }
-
-  /**
-   * Procesa un turno a partir de su código/tipo consultando `this.tiposTurno`.
-   * Esto elimina la dependencia a códigos rígidos y unifica el flujo de cálculo.
-   */
-  procesarTurnoPorTipo(tipoTurno, resultado, fecha, horasTurno, horasAcumuladas, horasMaximas) {
-    const config = this.tiposTurno[tipoTurno];
-    if (!config) return;
-    const inicio = config.inicio || null;
-    const fin = config.fin || null;
-    // Si no hay inicio/fin, no procesamos minuto a minuto; sumar horas directamente
-    if (!inicio || !fin) return;
-    this._procesarTurnoDetallado(
-      resultado,
-      fecha,
-      horasTurno,
-      inicio,
-      fin,
-      horasAcumuladas,
-      horasMaximas
-    );
-  }
-
-  /**
-   * Calcula los turnos del período y muestra los resultados.
-   * La semana siempre se evalúa COMPLETA (domingo a sábado), aunque el período
-   * seleccionado no cubra todos sus días.
-   * @param {string[]|null} documentos  Empleados a calcular; null = todos.
-   */
   calcularTurnos(documentos = null) {
     if (this.empleados.size === 0) {
       alert("Primero debe generar el período de trabajo");
@@ -3938,714 +2680,6 @@ class SistemaTurnosMejorado {
     return todos.filter((emp) => this.filtroResultados.includes(emp.documento));
   }
 
-  _redondearHoras(valor) {
-    return Math.round((Number(valor) || 0) * 1e6) / 1e6;
-  }
-
-  /**
-   * Horario real (inicio/fin) de un turno manual: pantalla primero, luego lo guardado.
-   */
-  _obtenerHorarioManual(empleado, semanaNumero, index, turnoGuardado) {
-    const contenedor = typeof document !== "undefined" && document.querySelector
-      ? document.querySelector(`#manual-time-${empleado.documento}-${semanaNumero}-${index}`)
-      : null;
-    if (contenedor) {
-      const inicio = contenedor.querySelector(".manual-inicio")?.value;
-      const fin = contenedor.querySelector(".manual-fin")?.value;
-      if (inicio && fin) return { inicio, fin };
-    }
-    if (turnoGuardado && turnoGuardado.inicioManual && turnoGuardado.finManual) {
-      return { inicio: turnoGuardado.inicioManual, fin: turnoGuardado.finManual };
-    }
-    return null;
-  }
-
-  /**
-   * Motor de cálculo de un empleado. Devuelve un arreglo de resultados por semana.
-   *
-   * Reglas del acumulado semanal (se reinicia cada domingo):
-   * - Turnos trabajados (dinámicos y manual) suman sus horas reales.
-   * - I y V cuentan sus horas configuradas para la jornada (cubren horas faltantes),
-   *   excepto domingo y festivo y solo si la semana tiene turnos. No son horas
-   *   trabajadas y NO suman al acumulado de extras: las extras salen solo de los turnos.
-   * - A resta sus horas del acumulado; SC reduce el tope (lunes a sábado).
-   * - PR no suma para extras; solo cubre la deuda.
-   * - Las horas de cada turno se clasifican cronológicamente contra el acumulado.
-   */
-  _calcularResultadosEmpleado(empleado) {
-    const resultadosSemanas = [];
-    const turnosConsideradosTrabajados = Object.keys(this.configuracion.turnosDinamicos || {}).concat(["M"]);
-
-    empleado.semanas.forEach((semana) => {
-      // --- PASO 1: ANÁLISIS PREVIO DE LA SEMANA COMPLETA ---
-      // Turnos de TODA la semana, incluyendo días fuera de rango (opacos)
-      const asignaciones = semana.dias.map((dia, index) =>
-        this._obtenerTurnoAsignadoParaDia(empleado, semana.numero, index, dia.fecha)
-      );
-      const turnosDeLaSemanaCompleta = asignaciones.map((a) => a.turno);
-
-      const semanaConTurnoReal = turnosDeLaSemanaCompleta.some(
-        (t) => t && turnosConsideradosTrabajados.includes(t)
-      );
-      let diasLibresCount = turnosDeLaSemanaCompleta.filter((t) => t === "C").length;
-
-      // --- PASO 2: TOPE DE HORAS SEMANALES ---
-      // El tope base es 42 h. SC (Sin Contrato) lo reduce por cada día lunes–sábado.
-      const horasMaximasSemanales = this.horasMaximasSemanalesNormal;
-      let ajusteTope = 0;
-      semana.dias.forEach((dia, index) => {
-        if (index === 0) return; // domingo: SC no reduce tope
-        const turno = turnosDeLaSemanaCompleta[index];
-        if (!turno) return;
-        ajusteTope += this._obtenerAjusteConceptoEspecial(turno, false).ajusteTope || 0;
-      });
-      const horasMaximasAjustadas = Math.max(0, horasMaximasSemanales + ajusteTope);
-
-      // --- PASO 3: ACUMULAR EN ORDEN CRONOLÓGICO ---
-      const turnosSemana = [];
-      let horasTrabajadasSemana = 0;
-      let horasCubreDeudaSemana = 0; // I, PR, V: horas justificadas para la deuda
-      let horasEquivalentesNegativasSemana = 0; // A: restan del acumulador
-      let horasReconocidasTopeSemana = 0; // I, V: horas que sí suman al acumulado
-      const detalleHorasEquivalentesSemana = {};
-      let horasAcumuladasParaExtras = 0;
-
-      semana.dias.forEach((dia, index) => {
-        const { turno, turnoGuardado } = asignaciones[index];
-        const esFestivoDia = this.esFestivo(dia.fecha);
-        // Acumulado ANTES de este día
-        const acumuladoAntesDelDia = horasAcumuladasParaExtras;
-
-        let resultadoDelTurno = {
-          horasOrdinarias: 0,
-          horasNocturnas: 0,
-          horasFestivas: 0,
-          horasNocturnasFestivas: 0,
-          extrasOrdinarias: 0,
-          extrasNocturnas: 0,
-          extrasFestivas: 0,
-          extrasNocturnasFestivas: 0,
-          totalHoras: 0,
-          horasEfectivasParaExtras: 0,
-          horasEquivalentesTope: 0,
-          horasIncapacidad: 0,
-          horasVacaciones: 0,
-          horasDeuda: 0,
-          inicio: null,
-          fin: null,
-        };
-
-        const ajusteConcepto = turno
-          ? this._obtenerAjusteConceptoEspecial(turno, index === 0, { esFestivo: esFestivoDia, semanaConTurnoReal })
-          : { ajusteAcumulador: 0, ajusteTope: 0, horasCubreDeuda: 0, horasReconocidas: 0 };
-
-        if (turno && turnosConsideradosTrabajados.includes(turno)) {
-          // Domingo trabajado sin ningún día libre en la semana: sus horas son extras
-          const esDomingoTrabajado = index === 0;
-          const forzarExtrasDomingo = esDomingoTrabajado && diasLibresCount === 0;
-          if (esDomingoTrabajado && diasLibresCount > 0) diasLibresCount--;
-
-          const acumuladorDelDia = forzarExtrasDomingo ? horasMaximasAjustadas : acumuladoAntesDelDia;
-
-          if (turno === "M") {
-            const horario = this._obtenerHorarioManual(empleado, semana.numero, index, turnoGuardado);
-            if (horario) {
-              const horasCalculadas = this.calcularHorasTurnoConAlmuerzo(
-                horario.inicio,
-                horario.fin,
-                this.configuracionAlmuerzo
-              );
-              resultadoDelTurno.totalHoras = horasCalculadas;
-              resultadoDelTurno.horasEfectivasParaExtras = horasCalculadas;
-              this._procesarTurnoDetallado(
-                resultadoDelTurno,
-                dia.fecha,
-                horasCalculadas,
-                horario.inicio,
-                horario.fin,
-                acumuladorDelDia,
-                horasMaximasAjustadas,
-                true
-              );
-              resultadoDelTurno.inicio = horario.inicio;
-              resultadoDelTurno.fin = horario.fin;
-            }
-          } else {
-            resultadoDelTurno = {
-              ...resultadoDelTurno,
-              ...this.calcularHorasTurno(turno, dia.fecha, acumuladorDelDia, horasMaximasAjustadas),
-              inicio: this.tiposTurno[turno]?.inicio || null,
-              fin: this.tiposTurno[turno]?.fin || null,
-            };
-          }
-
-          horasAcumuladasParaExtras += resultadoDelTurno.totalHoras;
-          horasTrabajadasSemana += resultadoDelTurno.totalHoras;
-        } else if (turno) {
-          // Día no trabajado: libre o concepto de nómina. Nunca genera horas trabajadas.
-          resultadoDelTurno.inicio = this.tiposTurno[turno]?.inicio || null;
-          resultadoDelTurno.fin = this.tiposTurno[turno]?.fin || null;
-        }
-
-        // Conceptos de nómina sobre el acumulado y la deuda
-        const horasCubreDeuda = ajusteConcepto.horasCubreDeuda || 0;
-        const horasReconocidas = ajusteConcepto.horasReconocidas || 0;
-        resultadoDelTurno.horasEquivalentesTope = horasCubreDeuda;
-        if (horasCubreDeuda > 0) {
-          horasCubreDeudaSemana += horasCubreDeuda;
-          detalleHorasEquivalentesSemana[turno] =
-            (detalleHorasEquivalentesSemana[turno] || 0) + horasCubreDeuda;
-        }
-        if (horasReconocidas > 0) {
-          // I/V: cuentan para la jornada de 42 h (cubren horas faltantes) y se informan,
-          // pero NO suman al acumulado de extras: las extras salen solo de los turnos.
-          horasReconocidasTopeSemana += horasReconocidas;
-          const categoria = this._obtenerCategoriaConcepto(turno);
-          if (categoria === "incapacidad") resultadoDelTurno.horasIncapacidad = horasReconocidas;
-          if (categoria === "vacaciones") resultadoDelTurno.horasVacaciones = horasReconocidas;
-        }
-        if (ajusteConcepto.ajusteAcumulador < 0) {
-          // A (Ausencia): resta del acumulado
-          horasEquivalentesNegativasSemana += Math.abs(ajusteConcepto.ajusteAcumulador);
-          horasAcumuladasParaExtras = Math.max(0, horasAcumuladasParaExtras + ajusteConcepto.ajusteAcumulador);
-        }
-
-        [
-          "horasOrdinarias", "horasNocturnas", "horasFestivas", "horasNocturnasFestivas",
-          "extrasOrdinarias", "extrasNocturnas", "extrasFestivas", "extrasNocturnasFestivas",
-          "totalHoras", "horasEfectivasParaExtras", "horasEquivalentesTope",
-          "horasIncapacidad", "horasVacaciones",
-        ].forEach((key) => {
-          resultadoDelTurno[key] = this._redondearHoras(resultadoDelTurno[key]);
-        });
-
-        turnosSemana.push({
-          dia: dia.nombreDia,
-          fecha: dia.fecha,
-          turno: turno || "C",
-          esFestivo: esFestivoDia,
-          esDomingo: index === 0,
-          enRango: dia.enRango !== false,
-          ...resultadoDelTurno,
-        });
-      });
-
-      const resumenSemana = this.calcularResumenSemana(turnosSemana);
-      // Deuda: trabajadas + justificadas (I/PR/V) - ausencias (A), nunca menor a 0
-      const horasAcumuladasParaTope = Math.max(
-        0,
-        horasTrabajadasSemana + horasCubreDeudaSemana - horasEquivalentesNegativasSemana
-      );
-      resumenSemana.horasDeuda = this._redondearHoras(Math.max(0, horasMaximasAjustadas - horasAcumuladasParaTope));
-      resultadosSemanas.push({
-        numero: semana.numero,
-        inicioSemana: semana.inicioSemana,
-        finSemana: semana.finSemana,
-        turnos: turnosSemana,
-        resumen: resumenSemana,
-        horasMaximas: horasMaximasAjustadas,
-        horasEquivalentesTope: this._redondearHoras(horasCubreDeudaSemana),
-        horasReconocidasTope: this._redondearHoras(horasReconocidasTopeSemana),
-        horasEquivalentesNegativas: horasEquivalentesNegativasSemana,
-        semanaConTurnoReal,
-        ajusteTope,
-        horasAcumuladasParaTope: this._redondearHoras(horasAcumuladasParaTope),
-        detalleHorasEquivalentesTope: detalleHorasEquivalentesSemana,
-      });
-    });
-
-    return resultadosSemanas;
-  }
-
-  /**
-   * Calcula el resumen de una semana
-   */
-  calcularResumenSemana(turnos) {
-    // Objeto para acumular los totales de la semana.
-    const resumen = {
-      totalHoras: 0,
-      horasOrdinarias: 0,
-      horasNocturnas: 0,
-      horasFestivas: 0,
-      horasNocturnasFestivas: 0,
-      extrasOrdinarias: 0,
-      extrasNocturnas: 0,
-      extrasFestivas: 0,
-      extrasNocturnasFestivas: 0,
-      horasIncapacidad: 0,
-      horasVacaciones: 0,
-      horasDeuda: 0,
-    };
-
-    // Suma los valores de cada día al resumen de la semana.
-    turnos.forEach((turno) => {
-      Object.keys(resumen).forEach((key) => {
-        resumen[key] += turno[key] || 0;
-      });
-    });
-    Object.keys(resumen).forEach((key) => {
-      resumen[key] = this._redondearHoras(resumen[key]);
-    });
-
-    return resumen;
-  }
-
-  /**
-   * Muestra los resultados calculados
-   */
-  mostrarResultados() {
-    const lista = this._empleadosEnResultados();
-    if (lista.length === 0) {
-        document.getElementById("info-empleado").innerHTML = `<p>No hay resultados para mostrar.</p>`;
-        return;
-    }
-
-    const individual = Boolean(this.filtroResultados && this.filtroResultados.length);
-    const formato = (f) => new Date(`${f}T00:00:00`).toLocaleDateString("es-CO");
-
-    // Muestra la información del empleado y el período en la cabecera de resultados.
-    if (individual && lista.length === 1) {
-      const emp = lista[0];
-      document.getElementById("info-empleado").innerHTML = `
-        <div class="info-resultado-individual">
-          <div>
-            <span class="etiqueta-modo">Resultado individual</span>
-            <h4>${this._escaparHTML(emp.nombre)} <small>(Documento ${emp.documento})</small></h4>
-            <p>Período: ${formato(emp.fechaInicio)} – ${formato(emp.fechaFin)}</p>
-          </div>
-          <button type="button" class="boton-secundario" id="btn-ver-todos-resultados">Ver resultados de todos</button>
-        </div>
-      `;
-      document.getElementById("btn-ver-todos-resultados")
-        .addEventListener("click", () => this.calcularTurnos(null));
-    } else {
-      const fechaInicioGeneral = document.getElementById("fecha-inicio").value;
-      const fechaFinGeneral = document.getElementById("fecha-fin").value;
-      document.getElementById("info-empleado").innerHTML = `
-        <h4>Resultados para ${lista.length} empleado(s)</h4>
-        <p>Período General: ${formato(fechaInicioGeneral)} – ${formato(fechaFinGeneral)}</p>
-      `;
-    }
-    const btnExportar = document.getElementById("btn-exportar");
-    if (btnExportar) {
-      btnExportar.textContent = individual && lista.length === 1
-        ? `Exportar resultados de ${lista[0].nombre}`
-        : "Exportar Resultados";
-    }
-
-    this.mostrarResultadosSemanales(); // Dibuja la tabla de resultados por semana.
-    this.mostrarResumenTotal(); // Dibuja el resumen total del período.
-    this.mostrarLiquidacion(); // Dibuja la tabla de liquidación de pago.
-  }
-
-  /**
-   * Muestra los resultados semanales
-   */
-  mostrarResultadosSemanales() {
-    const contenedor = document.getElementById("resultados-semanales");
-    contenedor.innerHTML = "";
-
-    this._empleadosEnResultados().forEach((empleado) => {
-      // Itera sobre cada semana en los resultados.
-      if (!empleado.resultados) return;
-
-      const seccionEmpleado = document.createElement("div");
-      seccionEmpleado.className = "empleado-seccion";
-      seccionEmpleado.innerHTML = `
-        <div class="empleado-header">
-            <h3>${empleado.nombre} (${empleado.documento})</h3>
-            <span class="toggle-icon">▼</span>
-        </div>
-        <div class="empleado-body"></div>
-      `;
-      contenedor.appendChild(seccionEmpleado);
-      const bodyEmpleado = seccionEmpleado.querySelector(".empleado-body");
-
-        if (!empleado.resultados) return;
-        empleado.resultados.forEach((semana) => {
-      const horasEquivalentesTope = semana.horasEquivalentesTope || 0;
-      const horasEquivalentesNegativas = semana.horasEquivalentesNegativas || 0;
-      const ajusteTopeSC = semana.ajusteTope || 0;
-      const detalleEquivalentes = Object.entries(
-        semana.detalleHorasEquivalentesTope || {}
-      ).map(([codigo, horas]) => {
-        const nombre = this.tiposTurno[codigo]?.nombre || codigo;
-        return `${codigo} (${nombre}): ${Number(horas).toFixed(2)}h`;
-      });
-      const tooltipEquivalentes = detalleEquivalentes.length
-        ? `Horas justificadas que cubren la deuda semanal: ${detalleEquivalentes.join(", ")}`
-        : "No hay horas justificadas por conceptos especiales en esta semana.";
-      const detalleVisible = detalleEquivalentes.length
-        ? ` (${detalleEquivalentes.join(" · ")})`
-        : "";
-      const reconocidasIncap = semana.resumen.horasIncapacidad || 0;
-      const reconocidasVac = semana.resumen.horasVacaciones || 0;
-      const tieneIV = semana.turnos.some((t) => ["incapacidad", "vacaciones"].includes(this._obtenerCategoriaConcepto(t.turno)));
-      const indicadorReconocidas = tieneIV
-        ? (semana.semanaConTurnoReal
-            ? ` <span class="tope-equivalentes tope-reconocidas" title="Incapacidad y vacaciones cuentan para la jornada de 42 h, pero no generan extras (no cuentan en domingo ni festivo)">• Cuentan para la jornada (no para extras): Incapacidad ${reconocidasIncap.toFixed(2)}h · Vacaciones ${reconocidasVac.toFixed(2)}h</span>`
-            : ` <span class="tope-equivalentes tope-sin-turno" title="Sin turnos trabajados en la semana, incapacidad y vacaciones no se cuentan">• Sin turno trabajado: I/V no se cuentan</span>`)
-        : "";
-
-      const indicadorNegativo = horasEquivalentesNegativas > 0
-        ? ` <span class="tope-equivalentes tope-negativo" title="Ausencias descuentan del acumulado semanal">• Ausencias: −${horasEquivalentesNegativas.toFixed(2)}h</span>`
-        : "";
-      const indicadorTopeAjuste = ajusteTopeSC < 0
-        ? ` <span class="tope-equivalentes tope-sc" title="Sin Contrato reduce el tope semanal (solo lunes–sábado)">• SC: tope −${Math.abs(ajusteTopeSC).toFixed(2)}h</span>`
-        : "";
-
-      const divSemana = document.createElement("div");
-      divSemana.className = "resultado-semana";
-      divSemana.innerHTML = `
-        <!-- Cabecera de la semana con su tope de horas -->
-        <h4>Semana ${semana.numero} (${semana.inicioSemana.toLocaleDateString(
-        "es-ES"
-      )} - ${semana.finSemana.toLocaleDateString("es-ES")})</h4>
-        <p class="tope-horas">Tope de horas para esta semana: ${
-          semana.horasMaximas
-        } horas
-        ${indicadorReconocidas}
-        <span class="tope-equivalentes" title="${tooltipEquivalentes.replace(/"/g, "&quot;")}">• Justificadas para deuda (I/PR/V): ${horasEquivalentesTope.toFixed(2)}h${detalleVisible}</span>${indicadorNegativo}${indicadorTopeAjuste}
-        </p>
-        <div class="tabla-contenedor">
-          <table class="tabla-turnos">
-            <thead>
-              <tr>
-                <th>Día</th>
-                <th>Turno</th>
-                <th class="horas-ord">Horas<br>Ordinarias</th>
-                <th class="horas-noc">Horas<br>Nocturnas</th>
-                <th class="horas-fest">Horas<br>Festivas</th>
-                <th class="horas-noc-fest">Horas<br>Noc. Festivas</th>
-                <th class="extras-ord">Extras<br>Ordinarias</th>
-                <th class="extras-noc">Extras<br>Nocturnas</th>
-                <th class="extras-fest">Extras<br>Festivas</th>
-                <th class="extras-noc-fest">Extras<br>Noc. Festivas</th>
-                <th class="horas-turno">Horas<br>x Turno</th>
-              </tr>
-            </thead>
-            <tbody>
-              <!-- Itera sobre los turnos de la semana para crear las filas de la tabla -->
-              ${semana.turnos
-                .map((turno) => {
-                  // Función auxiliar para dar estilo a las celdas con valores.
-                  const celda = (valor, clase) => {
-                    const val = parseFloat(valor);
-                    const claseValor =
-                      val > 0 ? "valor-positivo" : "valor-cero";
-                    return `<td class="${clase} ${claseValor}">${val.toFixed(2)}</td>`;
-                  };
-
-                  const descripcionTurno = this.formatearNombreYHorarioTurno(
-                    turno.turno
-                  );
-                  // Usar helper para generar badge consistente
-                  const badgeHTML = this.crearBadgeTurnoHTML(turno.turno, descripcionTurno);
-
-                  const totalHorasTurno =
-                    (turno.horasOrdinarias || 0) +
-                    (turno.horasNocturnas || 0) +
-                    (turno.horasFestivas || 0) +
-                    (turno.horasNocturnasFestivas || 0) +
-                    (turno.extrasOrdinarias || 0) +
-                    (turno.extrasNocturnas || 0) +
-                    (turno.extrasFestivas || 0) +
-                    (turno.extrasNocturnasFestivas || 0);
-
-                  return `
-                    <tr class="${turno.esFestivo ? "fila-festivo" : ""}">
-                      <td><strong>${
-                        turno.dia
-                      }</strong><br><small>${turno.fecha.toLocaleDateString(
-                    "es-ES"
-                  )}</small></td>
-                      <td>${badgeHTML}</td>
-                      ${celda(turno.horasOrdinarias, "horas-ord")}
-                      ${celda(turno.horasNocturnas, "horas-noc")}
-                      ${celda(turno.horasFestivas, "horas-fest")}
-                      ${celda(turno.horasNocturnasFestivas, "horas-noc-fest")}
-                      ${celda(turno.extrasOrdinarias, "extras-ord")}
-                      ${celda(turno.extrasNocturnas, "extras-noc")}
-                      ${celda(turno.extrasFestivas, "extras-fest")}
-                      ${celda(turno.extrasNocturnasFestivas, "extras-noc-fest")}
-                      ${celda(totalHorasTurno, "horas-turno")}
-                    </tr>
-                  `;
-                })
-                .join("")}
-            </tbody>
-            <!-- Pie de tabla con los totales de la semana -->
-            <tfoot>
-              <tr class="fila-total">
-                <td colspan="2"><strong>TOTAL SEMANA</strong></td>
-                <td class="horas-ord"><strong>${semana.resumen.horasOrdinarias.toFixed(2)}</strong></td>
-                <td class="horas-noc"><strong>${semana.resumen.horasNocturnas.toFixed(2)}</strong></td>
-                <td class="horas-fest"><strong>${semana.resumen.horasFestivas.toFixed(2)}</strong></td>
-                <td class="horas-noc-fest"><strong>${semana.resumen.horasNocturnasFestivas.toFixed(2)}</strong></td>
-                <td class="extras-ord"><strong>${semana.resumen.extrasOrdinarias.toFixed(2)}</strong></td>
-                <td class="extras-noc"><strong>${semana.resumen.extrasNocturnas.toFixed(2)}</strong></td>
-                <td class="extras-fest"><strong>${semana.resumen.extrasFestivas.toFixed(2)}</strong></td>
-                <td class="extras-noc-fest"><strong>${semana.resumen.extrasNocturnasFestivas.toFixed(2)}</strong></td>
-                <td class="horas-turno"><strong>${(
-                  semana.resumen.horasOrdinarias +
-                  semana.resumen.horasNocturnas +
-                  semana.resumen.horasFestivas +
-                  semana.resumen.horasNocturnasFestivas +
-                  semana.resumen.extrasOrdinarias +
-                  semana.resumen.extrasNocturnas +
-                  semana.resumen.extrasFestivas +
-                  semana.resumen.extrasNocturnasFestivas
-                ).toFixed(2)}</strong></td>
-              </tr>
-              ${
-                semana.resumen.horasDeuda > 0
-                  ? `
-              <tr class="fila-deuda">
-                <td colspan="10"><strong>Horas Faltantes en la Semana</strong></td>
-                <td><strong>${semana.resumen.horasDeuda.toFixed(2)}</strong></td>
-              </tr>
-              `
-                  : ""
-              }
-            </tfoot>
-          </table>
-        </div>
-      `;
-      // Añade el bloque de la semana al contenedor principal.
-      bodyEmpleado.appendChild(divSemana);
-    });
-
-      // Evento para colapsar/expandir
-      const header = seccionEmpleado.querySelector(".empleado-header");
-      header.addEventListener("click", () => {
-        header.classList.toggle("collapsed");
-        bodyEmpleado.classList.toggle("collapsed");
-      });
-    });
-
-  }
-
-  /**
-   * Muestra el resumen total del período
-   */
-  /**
-   * Suma de todos los resúmenes semanales de un empleado (misma fuente para pantalla y Excel).
-   */
-  calcularResumenPeriodo(empleado) {
-    const total = {
-      totalHoras: 0, horasOrdinarias: 0, horasNocturnas: 0, horasFestivas: 0,
-      horasNocturnasFestivas: 0, extrasOrdinarias: 0, extrasNocturnas: 0,
-      extrasFestivas: 0, extrasNocturnasFestivas: 0, horasIncapacidad: 0,
-      horasVacaciones: 0, horasDeuda: 0,
-    };
-    (empleado.resultados || []).forEach((semana) => {
-      Object.keys(total).forEach((key) => {
-        total[key] += semana.resumen[key] || 0;
-      });
-    });
-    Object.keys(total).forEach((key) => { total[key] = this._redondearHoras(total[key]); });
-    return total;
-  }
-
-  /**
-   * Conceptos de liquidación (recargos y extras) con valor unitario y subtotal.
-   * Recargo: valor hora × %. Extra: valor hora × (1 + %).
-   */
-  calcularLiquidacionEmpleado(empleado) {
-    const valorHoraOrdinaria = (empleado.salario || 0) / 220;
-    const r = this.calcularResumenPeriodo(empleado);
-    const c = this.configuracion;
-    const conceptos = [
-      { etiqueta: "Recargo Nocturno", horas: r.horasNocturnas, porcentaje: c.recargoNocturno.porcentaje, tipo: "recargo" },
-      { etiqueta: "Recargo Festivo", horas: r.horasFestivas, porcentaje: c.recargoFestivo.porcentaje, tipo: "recargo" },
-      { etiqueta: "Recargo Nocturno Festivo", horas: r.horasNocturnasFestivas, porcentaje: c.recargoNocturnoFestivo.porcentaje, tipo: "recargo" },
-      { etiqueta: "Horas Extras Ordinarias", horas: r.extrasOrdinarias, porcentaje: c.extraDiurna.porcentaje, tipo: "extra" },
-      { etiqueta: "Horas Extras Nocturnas", horas: r.extrasNocturnas, porcentaje: c.extraNocturna.porcentaje, tipo: "extra" },
-      { etiqueta: "Horas Extras Festivas", horas: r.extrasFestivas, porcentaje: c.extraDiurnaFestiva.porcentaje, tipo: "extra" },
-      { etiqueta: "Horas Extras Nocturnas Festivas", horas: r.extrasNocturnasFestivas, porcentaje: c.extraNocturnaFestiva.porcentaje, tipo: "extra" },
-    ]
-      .filter((x) => x.horas > 0)
-      .map((x) => {
-        const valorUnitario = x.tipo === "recargo"
-          ? valorHoraOrdinaria * (x.porcentaje / 100)
-          : valorHoraOrdinaria * (1 + x.porcentaje / 100);
-        return { ...x, valorUnitario, subtotal: x.horas * valorUnitario };
-      });
-    const total = conceptos.reduce((acc, x) => acc + x.subtotal, 0);
-    return { valorHoraOrdinaria, conceptos, total };
-  }
-
-  mostrarResumenTotal() {
-    // Acumula los resúmenes de todas las semanas en un solo objeto.
-    const resumenesPorEmpleado = [];
-
-    this._empleadosEnResultados().forEach(empleado => {
-        if (!empleado.resultados) return;
-
-        const resumenTotalEmpleado = this.calcularResumenPeriodo(empleado);
-
-        resumenesPorEmpleado.push({
-            empleado: empleado,
-            resumen: resumenTotalEmpleado
-      });
-    });
-
-    const conf = this.configuracion;
-
-    // Dibuja la grilla con el resumen total de cada tipo de hora.
-    const contenedor = document.getElementById("grid-resumen-total");
-    contenedor.innerHTML = "";
-
-    resumenesPorEmpleado.forEach(({ empleado, resumen }) => {
-        const divEmpleado = document.createElement('div');
-        divEmpleado.className = 'empleado-seccion';
-        divEmpleado.innerHTML = `
-            <div class="empleado-header"><h3>${empleado.nombre}</h3> <span class="toggle-icon">▼</span></div>
-            <div class="empleado-body">
-                <div class="grid-resumen">
-                    <div class="item-resumen">
-                        <span class="etiqueta">Total Horas Trabajadas:</span>
-                        <span class="valor">${resumen.totalHoras.toFixed(2)}</span>
-                    </div>
-                    <div class="item-resumen">
-                        <span class="etiqueta">Horas Ordinarias:</span>
-                        <span class="valor">${resumen.horasOrdinarias.toFixed(2)}</span>
-                    </div>
-                    <div class="item-resumen reconocida-incapacidad">
-                        <span class="etiqueta">Horas reconocidas por incapacidad:</span>
-                        <span class="valor">${resumen.horasIncapacidad.toFixed(2)}</span>
-                    </div>
-                    <div class="item-resumen reconocida-vacaciones">
-                        <span class="etiqueta">Horas reconocidas por vacaciones:</span>
-                        <span class="valor">${resumen.horasVacaciones.toFixed(2)}</span>
-                    </div>
-                    <div class="item-resumen recargo-nocturno">
-                        <span class="etiqueta">Recargo Nocturno (${conf.recargoNocturno.porcentaje}%):</span>
-                        <span class="valor">${resumen.horasNocturnas.toFixed(2)}</span>
-                    </div>
-                    <div class="item-resumen recargo-festivo">
-                        <span class="etiqueta">Recargo Festivo (${conf.recargoFestivo.porcentaje}%):</span>
-                        <span class="valor">${resumen.horasFestivas.toFixed(2)}</span>
-                    </div>
-                    <div class="item-resumen recargo-noc-festivo">
-                        <span class="etiqueta">Recargo Noc. Festivo (${conf.recargoNocturnoFestivo.porcentaje}%):</span>
-                        <span class="valor">${resumen.horasNocturnasFestivas.toFixed(2)}</span>
-                    </div>
-                    <div class="item-resumen extra-ordinaria">
-                        <span class="etiqueta">Extra Ordinaria (${conf.extraDiurna.porcentaje}%):</span>
-                        <span class="valor">${resumen.extrasOrdinarias.toFixed(2)}</span>
-                    </div>
-                    <div class="item-resumen extra-nocturna">
-                        <span class="etiqueta">Extra Nocturna (${conf.extraNocturna.porcentaje}%):</span>
-                        <span class="valor">${resumen.extrasNocturnas.toFixed(2)}</span>
-                    </div>
-                    <div class="item-resumen extra-festiva">
-                        <span class="etiqueta">Extra Festiva (${conf.extraDiurnaFestiva.porcentaje}%):</span>
-                        <span class="valor">${resumen.extrasFestivas.toFixed(2)}</span>
-                    </div>
-                    <div class="item-resumen extra-noc-festiva">
-                        <span class="etiqueta">Extra Noc. Festiva (${conf.extraNocturnaFestiva.porcentaje}%):</span>
-                        <span class="valor">${resumen.extrasNocturnasFestivas.toFixed(2)}</span>
-                    </div>
-                    ${resumen.horasDeuda > 0 ? `
-                    <div class="item-resumen deuda">
-                        <span class="etiqueta">Total Horas Faltantes:</span>
-                        <span class="valor">${resumen.horasDeuda.toFixed(2)}</span>
-                    </div>` : ""}
-                </div>
-            </div>
-        `;
-        contenedor.appendChild(divEmpleado);
-
-        const header = divEmpleado.querySelector('.empleado-header');
-        const body = divEmpleado.querySelector('.empleado-body');
-        header.addEventListener('click', () => {
-            header.classList.toggle('collapsed');
-            body.classList.toggle('collapsed');
-        });
-    });
-  }
-
-  /**
-   * Muestra la liquidación de pago basada en el salario.
-   */
-  mostrarLiquidacion() {
-    const contenedor = document.getElementById("liquidacion-pago");
-    contenedor.innerHTML = "";
-
-    this._empleadosEnResultados().forEach(empleado => {
-        if (!empleado.resultados || !empleado.salario || empleado.salario <= 0) {
-            return; // No muestra liquidación si no hay datos o salario
-        }
-
-        const salarioMensual = empleado.salario;
-        const nombreEmpleado = empleado.nombre;
-        const documentoEmpleado = empleado.documento;
-
-        // Misma fuente que la hoja "Liquidación de Pago" del Excel
-        const liquidacion = this.calcularLiquidacionEmpleado(empleado);
-        const valorHoraOrdinaria = liquidacion.valorHoraOrdinaria;
-        const totalAPagar = liquidacion.total;
-        const moneda = (v) => v.toLocaleString("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
-
-        const filasTabla = liquidacion.conceptos.map((c) => `
-                <tr>
-                    <td>${c.etiqueta}</td>
-                    <td>${c.horas.toFixed(2)}</td>
-                    <td class="col-moneda">${moneda(c.valorUnitario)}</td>
-                    <td class="col-moneda">${moneda(c.subtotal)}</td>
-                </tr>
-            `).join("");
-
-        const opcionesMoneda = { style: "currency", currency: "COP", maximumFractionDigits: 0 };
-
-        const divLiquidacion = document.createElement('div');
-        divLiquidacion.className = 'liquidacion-contenedor';
-        divLiquidacion.innerHTML = `
-            <h3>Liquidación de Pago - ${nombreEmpleado} (${documentoEmpleado})</h3>
-            <p class="info-salario">
-                Salario Base: <strong>${salarioMensual.toLocaleString("es-CO", opcionesMoneda)}</strong> |
-                Valor Hora Ordinaria: <strong>${valorHoraOrdinaria.toLocaleString("es-CO", opcionesMoneda)}</strong>
-            </p>
-            <div class="tabla-contenedor">
-                <table class="tabla-turnos tabla-liquidacion">
-                    <thead><tr><th>Concepto</th><th>Cantidad Horas</th><th class="col-moneda">Valor Unitario</th><th class="col-moneda">Subtotal</th></tr></thead>
-                    <tbody>${filasTabla}</tbody>
-                    <tfoot>
-                        <tr class="fila-total-liquidacion">
-                            <td colspan="3">TOTAL ADICIONALES A PAGAR</td>
-                            <td class="col-moneda">${totalAPagar.toLocaleString("es-CO", opcionesMoneda)}</td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        `;
-        contenedor.appendChild(divLiquidacion);
-      });
-  }
-
-  /**
-   * Cambia entre pestañas de resultados
-   */
-  cambiarPestana(pestana) {
-    // Quita la clase 'activa' de todas las pestañas y contenidos.
-    document
-      .querySelectorAll(".pestana")
-      .forEach((p) => p.classList.remove("activa"));
-    document
-      .querySelectorAll(".contenido-pestana")
-      .forEach((c) => c.classList.remove("activo"));
-
-    // Añade la clase 'activa' a la pestaña y contenido seleccionados.
-    document
-      .querySelector(`[data-pestana="${pestana}"]`)
-      .classList.add("activa");
-    document.getElementById(`contenido-${pestana}`).classList.add("activo");
-  }
-
-  /**
-   * Limpia todo el formulario
-   */
   limpiarTodo() {
     const hayDatos = this.empleados.size > 0 || this.leerEstadoProgramacion();
     if (hayDatos && !confirm("¿Borrar todos los empleados y la programación guardada? Esta acción no se puede deshacer.")) {
@@ -4660,7 +2694,7 @@ class SistemaTurnosMejorado {
 
     if (nombreEmpleadoInput) nombreEmpleadoInput.value = "";
     if (documentoEmpleadoInput) documentoEmpleadoInput.value = "";
-    if (salarioInput) salarioInput.value = "1.750.905";
+    if (salarioInput) salarioInput.value = this._formatoPesos(this.salarioMinimo());
 
     this.empleados.clear();
 
@@ -4675,533 +2709,22 @@ class SistemaTurnosMejorado {
    * Exporta a Excel exactamente los resultados calculados en pantalla
    * (todos los empleados, o solo el del resultado individual).
    */
-  async exportarResultados() {
-    const empleados = this._empleadosEnResultados().filter((e) => e.resultados);
-    if (empleados.length === 0) {
-      alert("No hay resultados para exportar. Calcule primero los resultados.");
-      return;
-    }
-    if (typeof XLSX === "undefined") {
-      alert("No se pudo cargar la librería de Excel. Verifique la conexión a internet y recargue la página.");
-      return;
-    }
-
-    const libro = this.construirLibroExcel();
-    const wb = XLSX.utils.book_new();
-    libro.hojas.forEach((hoja) => {
-      XLSX.utils.book_append_sheet(wb, this._crearHojaExcel(hoja), hoja.nombre);
-    });
-
-    const fecha = new Date().toLocaleDateString("es-CO").replace(/\//g, "-");
-    const nombreArchivo = empleados.length === 1 && this.filtroResultados
-      ? `Reporte de Horas - ${empleados[0].nombre} (${empleados[0].documento}) - ${fecha}.xlsx`
-      : `Reporte de Horas - Varios Empleados - ${fecha}.xlsx`;
-
-    if (window.electronAPI) {
-      try {
-        const wbout = XLSX.write(wb, { bookType: "xlsx", type: "base64", cellStyles: true });
-        const result = await window.electronAPI.saveFile({
-          data: wbout,
-          fileName: nombreArchivo,
-        });
-        if (result.success) {
-          alert(`¡Reporte exportado exitosamente en: ${result.path}`);
-        } else if (result.message !== "Guardado cancelado por el usuario.") {
-          alert(`Error al guardar: ${result.message}`);
-        }
-      } catch (error) {
-        console.error("Error al invocar el guardado de archivo en Electron:", error);
-        alert("Ocurrió un error inesperado al intentar exportar.");
-      }
-    } else {
-      XLSX.writeFile(wb, nombreArchivo, { cellStyles: true });
-      this.mostrarNotificacion(`Excel generado: ${nombreArchivo}`, "success");
-    }
-  }
 
   /**
-   * Convierte una hoja descrita por construirLibroExcel() en una hoja de SheetJS,
-   * con formatos numéricos y estilos (los estilos requieren xlsx-js-style).
+   * Agrega a esta clase los métodos (y propiedades estáticas) de un módulo de
+   * archivos/modulos/. Así el código queda separado por tema sin cambiar su uso.
    */
-  _crearHojaExcel(hoja) {
-    const ws = XLSX.utils.aoa_to_sheet(hoja.filas);
-    ws["!cols"] = hoja.cols.map((wch) => ({ wch }));
-    const rango = XLSX.utils.decode_range(ws["!ref"] || "A1:A1");
-    const borde = { style: "thin", color: { rgb: "D0D7E2" } };
-    const bordes = { top: borde, bottom: borde, left: borde, right: borde };
-
-    for (let r = rango.s.r; r <= rango.e.r; r++) {
-      for (let c = rango.s.c; c <= rango.e.c; c++) {
-        const ref = XLSX.utils.encode_cell({ r, c });
-        const celda = ws[ref];
-        if (!celda) continue;
-        const estilo = { font: { name: "Calibri", sz: 11 }, alignment: { vertical: "center" } };
-
-        if (celda.t === "n") {
-          const formato = hoja.formatos?.[c] || "0.00";
-          celda.z = formato;
-          estilo.numFmt = formato;
-          estilo.alignment.horizontal = "right";
-        }
-        if (hoja.encabezados?.includes(r)) {
-          estilo.font = { name: "Calibri", sz: 11, bold: true, color: { rgb: "FFFFFF" } };
-          estilo.fill = { patternType: "solid", fgColor: { rgb: "1F3A5F" } };
-          estilo.alignment = { vertical: "center", horizontal: "center", wrapText: true };
-        } else if (hoja.totales?.includes(r)) {
-          estilo.font = { name: "Calibri", sz: 11, bold: true };
-          estilo.fill = { patternType: "solid", fgColor: { rgb: "E8EEF6" } };
-        }
-        const relleno = hoja.rellenos?.find((x) => x.r === r && x.c === c);
-        if (relleno) {
-          const color = relleno.color.replace("#", "").toUpperCase();
-          const texto = this.calcularEstilosDeColor(relleno.color).text.replace("#", "").toUpperCase();
-          estilo.fill = { patternType: "solid", fgColor: { rgb: color } };
-          estilo.font = { ...estilo.font, color: { rgb: texto === "FFFFFF" ? "FFFFFF" : "1E293B" } };
-        }
-        if (!hoja.sinBordes?.includes(r)) estilo.border = bordes;
-        // Línea que separa cada semana (y una más gruesa entre empleados)
-        if (hoja.separadoresEmpleado?.includes(r)) {
-          estilo.border = { ...bordes, top: { style: "thick", color: { rgb: "15213A" } } };
-        } else if (hoja.separadores?.includes(r)) {
-          estilo.border = { ...bordes, top: { style: "medium", color: { rgb: "15213A" } } };
-        }
-        celda.s = estilo;
-      }
-    }
-    if (hoja.congelarFilas) {
-      ws["!freeze"] = { xSplit: 0, ySplit: hoja.congelarFilas };
-      ws["!views"] = [{ state: "frozen", ySplit: hoja.congelarFilas }];
-    }
-    return ws;
-  }
-
-  /**
-   * Construye el contenido de todas las hojas del Excel a partir de los resultados
-   * calculados. No depende del DOM ni de la librería XLSX (se prueba en Node).
-   * @returns {{hojas: Array<{nombre, filas, cols, encabezados, totales, formatos, rellenos}>}}
-   */
-  construirLibroExcel() {
-    const empleados = this._empleadosEnResultados().filter((e) => e.resultados);
-    const hojas = [];
-
-    // 1. Informe de horas extras (formato de importación a nómina)
-    const informe = this._generarDatosInformeHorasExtras();
-    hojas.push({
-      nombre: "Informe Horas Extras",
-      filas: informe.data,
-      cols: informe.cols.map((c) => c.wch),
-      encabezados: [0, 1],
-      totales: [informe.data.length - 1],
-      formatos: {},
-      rellenos: informe.rellenos,
-      separadores: informe.separadores,
-      separadoresEmpleado: informe.separadoresEmpleado,
-      congelarFilas: 2,
+  static incorporar(Modulo) {
+    Object.getOwnPropertyNames(Modulo.prototype).forEach((nombre) => {
+      if (nombre !== "constructor") Object.defineProperty(this.prototype, nombre, Object.getOwnPropertyDescriptor(Modulo.prototype, nombre));
     });
-
-    // 2. Novedades de nómina: días de incapacidad, vacaciones, permisos y demás conceptos
-    hojas.push(this._generarHojaNovedades(empleados));
-
-    // 3. Liquidación de pago
-    hojas.push(this._generarHojaLiquidacion(empleados));
-
-    // 4. Resumen total del período por empleado
-    hojas.push(this._generarHojaResumenTotal(empleados));
-
-    // 5. Una hoja por semana
-    this._generarHojasSemanales(empleados).forEach((h) => hojas.push(h));
-
-    // 6. Conteo de turnos por tipo y semana
-    hojas.push(this._generarHojaResumenTurnos(empleados));
-
-    return { hojas };
-  }
-
-  _tipoDiaTexto(turno) {
-    if (turno.esDomingo) return "Domingo";
-    if (turno.esFestivo) return "Festivo";
-    return "Hábil";
-  }
-
-  _colorTurno(codigo) {
-    return this.obtenerColorTurno(codigo)?.bg || this.tiposTurno[codigo]?.color || "#9e9e9e";
-  }
-
-  _generarHojaNovedades(empleados) {
-    const filas = [[
-      "Documento", "Nombre", "Fecha", "Día", "Tipo de día", "Código", "Concepto",
-      "Horas configuradas", "Horas para la jornada", "Horas que cubren deuda", "Observación",
-    ]];
-    const rellenos = [];
-    const separadores = [];
-    const separadoresEmpleado = [];
-    empleados.forEach((emp) => {
-      let primeraFilaEmpleado = true;
-      emp.resultados.forEach((semana) => {
-        let primeraFilaSemana = true;
-        semana.turnos.forEach((t) => {
-          if (!this.configuracion.tiposTurnoEspeciales?.[t.turno]) return;
-          if (filas.length > 1 && primeraFilaEmpleado) separadoresEmpleado.push(filas.length);
-          else if (filas.length > 1 && primeraFilaSemana) separadores.push(filas.length);
-          primeraFilaEmpleado = false;
-          primeraFilaSemana = false;
-          const config = this.configuracion.tiposTurnoEspeciales[t.turno];
-          const comportamiento = this._obtenerComportamientoConceptoEspecial(t.turno);
-          const sumadas = (t.horasIncapacidad || 0) + (t.horasVacaciones || 0);
-          let observacion = "";
-          if (comportamiento === "suma_tope") {
-            if (t.esDomingo || t.esFestivo) observacion = "Domingo/festivo: no cuenta";
-            else if (!semana.semanaConTurnoReal) observacion = "Semana sin turno trabajado: no cuenta";
-            else observacion = "Cuenta para la jornada de 42 h; no genera extras";
-          } else if (comportamiento === "cubre_deuda") observacion = "Solo cubre horas faltantes";
-          else if (comportamiento === "resta") observacion = "Resta del acumulado semanal";
-          else if (comportamiento === "reduce_tope") observacion = t.esDomingo ? "Domingo: no reduce el tope" : "Reduce el tope semanal";
-          if (t.enRango === false) observacion += " (día fuera del período)";
-
-          rellenos.push({ r: filas.length, c: 6, color: this._colorTurno(t.turno) });
-          filas.push([
-            emp.documento,
-            emp.nombre,
-            t.fecha.toLocaleDateString("es-CO"),
-            t.dia,
-            this._tipoDiaTexto(t),
-            t.turno,
-            config.nombre || t.turno,
-            Number(config.horas) || 0,
-            this._redondearHoras(sumadas),
-            t.horasEquivalentesTope || 0,
-            observacion,
-          ]);
-        });
-      });
+    Object.getOwnPropertyNames(Modulo).forEach((nombre) => {
+      if (!["length", "name", "prototype"].includes(nombre)) Object.defineProperty(this, nombre, Object.getOwnPropertyDescriptor(Modulo, nombre));
     });
-    if (filas.length === 1) filas.push(["Sin novedades en el período."]);
-    return {
-      nombre: "Novedades de Nómina",
-      filas,
-      cols: [14, 28, 12, 11, 12, 8, 22, 12, 12, 12, 40],
-      encabezados: [0],
-      totales: [],
-      formatos: {},
-      rellenos,
-      separadores,
-      separadoresEmpleado,
-      congelarFilas: 1,
-    };
-  }
-
-  _generarHojaLiquidacion(empleados) {
-    const filas = [["Empleado", "Documento", "Concepto", "Cantidad Horas", "Valor Unitario", "Subtotal"]];
-    const totales = [];
-    empleados.forEach((emp) => {
-      if (!emp.salario || emp.salario <= 0) return;
-      const liq = this.calcularLiquidacionEmpleado(emp);
-      if (!liq.conceptos.length) {
-        filas.push([emp.nombre, emp.documento, "Sin recargos ni extras en el período", 0, 0, 0]);
-      }
-      liq.conceptos.forEach((c) => {
-        filas.push([emp.nombre, emp.documento, c.etiqueta, this._redondearHoras(c.horas), Math.round(c.valorUnitario), Math.round(c.subtotal)]);
-      });
-      totales.push(filas.length);
-      filas.push(["", "", `TOTAL ${emp.nombre.toUpperCase()}`, "", "", Math.round(liq.total)]);
-      filas.push([]);
-    });
-    if (filas.length === 1) filas.push(["No hay datos de liquidación para exportar."]);
-    return {
-      nombre: "Liquidación de Pago",
-      filas,
-      cols: [30, 14, 34, 15, 18, 18],
-      encabezados: [0],
-      totales,
-      formatos: { 3: "0.00", 4: '"$"#,##0', 5: '"$"#,##0' },
-      rellenos: [],
-      sinBordes: filas.map((f, i) => (f.length === 0 ? i : -1)).filter((i) => i >= 0),
-      congelarFilas: 1,
-    };
-  }
-
-  _generarHojaResumenTotal(empleados) {
-    const conf = this.configuracion;
-    const filas = [["Empleado", "Documento", "Concepto", "Total Horas"]];
-    const totales = [];
-    empleados.forEach((emp) => {
-      const r = this.calcularResumenPeriodo(emp);
-      filas.push(
-        [emp.nombre, emp.documento, "Horas Ordinarias", r.horasOrdinarias],
-        ["", "", `Recargo Nocturno (${conf.recargoNocturno.porcentaje}%)`, r.horasNocturnas],
-        ["", "", `Recargo Festivo (${conf.recargoFestivo.porcentaje}%)`, r.horasFestivas],
-        ["", "", `Recargo Noc. Festivo (${conf.recargoNocturnoFestivo.porcentaje}%)`, r.horasNocturnasFestivas],
-        ["", "", `Extra Ordinaria (${conf.extraDiurna.porcentaje}%)`, r.extrasOrdinarias],
-        ["", "", `Extra Nocturna (${conf.extraNocturna.porcentaje}%)`, r.extrasNocturnas],
-        ["", "", `Extra Festiva (${conf.extraDiurnaFestiva.porcentaje}%)`, r.extrasFestivas],
-        ["", "", `Extra Noc. Festiva (${conf.extraNocturnaFestiva.porcentaje}%)`, r.extrasNocturnasFestivas],
-        ["", "", "Horas reconocidas por incapacidad (jornada, no extras)", r.horasIncapacidad],
-        ["", "", "Horas reconocidas por vacaciones (jornada, no extras)", r.horasVacaciones],
-      );
-      totales.push(filas.length, filas.length + 1);
-      filas.push(
-        ["", "", "TOTAL HORAS TRABAJADAS", r.totalHoras],
-        ["", "", "TOTAL HORAS FALTANTES", r.horasDeuda],
-        []
-      );
-    });
-    return {
-      nombre: "Resumen Total Horas",
-      filas,
-      cols: [30, 14, 48, 14],
-      encabezados: [0],
-      totales,
-      formatos: { 3: "0.00" },
-      rellenos: [],
-      sinBordes: filas.map((f, i) => (f.length === 0 ? i : -1)).filter((i) => i >= 0),
-      congelarFilas: 1,
-    };
-  }
-
-  _generarHojasSemanales(empleados) {
-    const porSemana = new Map();
-    empleados.forEach((emp) => {
-      emp.resultados.forEach((semana) => {
-        if (!porSemana.has(semana.numero)) porSemana.set(semana.numero, []);
-        porSemana.get(semana.numero).push({ emp, semana });
-      });
-    });
-
-    const categorias = [
-      "horasOrdinarias", "horasNocturnas", "horasFestivas", "horasNocturnasFestivas",
-      "extrasOrdinarias", "extrasNocturnas", "extrasFestivas", "extrasNocturnasFestivas",
-    ];
-    const totalCategorias = (obj) => this._redondearHoras(categorias.reduce((acc, k) => acc + (obj[k] || 0), 0));
-
-    return Array.from(porSemana.keys()).sort((a, b) => a - b).map((numero) => {
-      const filas = [[
-        "Empleado", "Documento", "Día", "Fecha", "Tipo de día", "En período", "Turno",
-        "H. Ord.", "H. Noc.", "H. Fest.", "H. N.F.", "E. Ord.", "E. Noc.", "E. Fest.", "E. N.F.",
-        "Horas x Turno", "Inc./Vac. (jornada)",
-      ]];
-      const totales = [];
-      const rellenos = [];
-      porSemana.get(numero).forEach(({ emp, semana }) => {
-        semana.turnos.forEach((t) => {
-          rellenos.push({ r: filas.length, c: 6, color: this._colorTurno(t.turno) });
-          filas.push([
-            emp.nombre,
-            emp.documento,
-            t.dia,
-            t.fecha.toLocaleDateString("es-CO"),
-            this._tipoDiaTexto(t),
-            t.enRango === false ? "No" : "Sí",
-            this.formatearNombreYHorarioTexto(t.turno),
-            ...categorias.map((k) => t[k] || 0),
-            totalCategorias(t),
-            this._redondearHoras((t.horasIncapacidad || 0) + (t.horasVacaciones || 0)),
-          ]);
-        });
-        const r = semana.resumen;
-        totales.push(filas.length);
-        filas.push([
-          `TOTAL ${emp.nombre.toUpperCase()}`, emp.documento, "", "", "", "", `Tope: ${semana.horasMaximas} h`,
-          ...categorias.map((k) => r[k] || 0),
-          totalCategorias(r),
-          this._redondearHoras((r.horasIncapacidad || 0) + (r.horasVacaciones || 0)),
-        ]);
-        if (r.horasDeuda > 0) {
-          totales.push(filas.length);
-          filas.push(["", "", "", "", "", "", "Horas faltantes en la semana", "", "", "", "", "", "", "", "", r.horasDeuda, ""]);
-        }
-        filas.push([]);
-      });
-      return {
-        nombre: `Semana ${numero}`,
-        filas,
-        cols: [28, 13, 11, 11, 11, 9, 30, 8, 8, 8, 8, 8, 8, 8, 8, 12, 13],
-        encabezados: [0],
-        totales,
-        formatos: {},
-        rellenos,
-        sinBordes: filas.map((f, i) => (f.length === 0 ? i : -1)).filter((i) => i >= 0),
-        congelarFilas: 1,
-      };
-    });
-  }
-
-  _generarHojaResumenTurnos(empleados) {
-    const numerosSemana = [...new Set(empleados.flatMap((e) => e.resultados.map((s) => s.numero)))].sort((a, b) => a - b);
-    const filas = [["Empleado", "Tipo de Turno", ...numerosSemana.map((n) => `Semana ${n}`), "Total Período"]];
-    const totales = [];
-    const rellenos = [];
-    empleados.forEach((emp) => {
-      const tipos = [...new Set(emp.resultados.flatMap((s) => s.turnos.map((t) => t.turno)))].filter(Boolean);
-      const totalPorSemana = Object.fromEntries(numerosSemana.map((n) => [n, 0]));
-      let totalGeneral = 0;
-      tipos.forEach((tipo) => {
-        const fila = [emp.nombre, this.tiposTurno[tipo]?.nombre || tipo];
-        let totalTipo = 0;
-        numerosSemana.forEach((n) => {
-          const semana = emp.resultados.find((s) => s.numero === n);
-          const conteo = semana ? semana.turnos.filter((t) => t.turno === tipo).length : 0;
-          fila.push(conteo);
-          totalTipo += conteo;
-          totalPorSemana[n] += conteo;
-        });
-        fila.push(totalTipo);
-        totalGeneral += totalTipo;
-        rellenos.push({ r: filas.length, c: 1, color: this._colorTurno(tipo) });
-        filas.push(fila);
-      });
-      totales.push(filas.length);
-      filas.push([`TOTAL ${emp.nombre.toUpperCase()}`, "", ...numerosSemana.map((n) => totalPorSemana[n]), totalGeneral]);
-      filas.push([]);
-    });
-    return {
-      nombre: "Resumen de Turnos",
-      filas,
-      cols: [30, 25, ...numerosSemana.map(() => 11), 13],
-      encabezados: [0],
-      totales,
-      formatos: Object.fromEntries([...numerosSemana.map((_, i) => [i + 2, "0"]), [numerosSemana.length + 2, "0"]]),
-      rellenos,
-      sinBordes: filas.map((f, i) => (f.length === 0 ? i : -1)).filter((i) => i >= 0),
-      congelarFilas: 1,
-    };
-  }
-
-  /**
-   * Número para Excel: vacío si es 0, redondeado a 2 decimales en otro caso.
-   */
-  _formatearNumeroExcel(num) {
-    if (num === 0 || !num) {
-      return "";
-    }
-    return Math.round(num * 100) / 100;
-  }
-
-  /**
-   * Hoja "Informe Horas Extras": una fila por día trabajado o con concepto de nómina.
-   * Conserva el orden de columnas y los códigos de exportación para la importación a nómina.
-   */
-  _generarDatosInformeHorasExtras() {
-    // Parte 1: Tabla de conceptos
-    const header1 = [
-      "Informe Generado:", new Date().toLocaleDateString("es-CO"), "", "", "", "", "",
-      "Horas Extras Diurnas",
-      "Horas Extras Nocturnas",
-      "Horas Recargo Festivo Diurno",
-      "Horas Recargo Festivo Nocturno",
-      "Horas Extra Festivo Diurno",
-      "Horas Extra Festivo Nocturno",
-      "Horas Recargo Nocturno",
-      "",
-    ];
-
-    const header2 = [
-      "Usuario Nro#", "Nombre", "Fecha", "Tipo de turno", "Horario de entrada", "Horario de salida", "Horas Trabajadas",
-      this.configuracion.codigoExportacion?.horasExtrasDiurnas || "045",
-      this.configuracion.codigoExportacion?.horasExtrasNocturnas || "046",
-      this.configuracion.codigoExportacion?.recargoFestivoDiurno || "011",
-      this.configuracion.codigoExportacion?.recargoFestivoNocturno || "012",
-      this.configuracion.codigoExportacion?.horasExtrasFestivasDiurnas || "047",
-      this.configuracion.codigoExportacion?.horasExtrasFestivasNocturnas || "048",
-      this.configuracion.codigoExportacion?.recargoNocturno || "010",
-      "Dia"
-    ];
-
-    const data = [];
-    const rellenos = [];
-    // Filas (índice en la hoja) donde empieza una semana o un empleado: llevan línea superior marcada
-    const separadores = [];
-    const separadoresEmpleado = [];
-    const totales = {
-      extrasOrdinarias: 0, extrasNocturnas: 0, horasFestivas: 0, horasNocturnasFestivas: 0,
-      extrasFestivas: 0, extrasNocturnasFestivas: 0, horasNocturnas: 0,
-    };
-    const formatHora = (hora) => {
-      if (!hora) return "";
-      const [h, m] = hora.split(":");
-      return `${h}:${m}`;
-    };
-
-    this._empleadosEnResultados().forEach(empleado => {
-        if (!empleado.resultados) return;
-        let primeraFilaEmpleado = true;
-        empleado.resultados.forEach(semana => {
-            let primeraFilaSemana = true;
-            semana.turnos.forEach(turno => {
-                const totalHorasTurno =
-                (turno.horasOrdinarias || 0) + (turno.horasNocturnas || 0) + (turno.horasFestivas || 0) +
-                (turno.horasNocturnasFestivas || 0) + (turno.extrasOrdinarias || 0) + (turno.extrasNocturnas || 0) +
-                (turno.extrasFestivas || 0) + (turno.extrasNocturnasFestivas || 0);
-
-                // Incluir filas con horas trabajadas y también los días con concepto especial
-                // (I, PR, V, A, SC...) para que sus fechas queden en el informe aunque no sumen horas.
-                const esTurnoEspecial = this.configuracion.tiposTurnoEspeciales[turno.turno];
-                if (!(totalHorasTurno > 0 || esTurnoEspecial)) return;
-
-                let horarioEntrada = formatHora(turno.inicio);
-                const horarioSalida = formatHora(turno.fin);
-
-                // Si es un concepto especial (sin horario de entrada/salida), muestra el nombre del concepto.
-                if (esTurnoEspecial && !turno.inicio && turno.turno !== 'M') {
-                    horarioEntrada = this.tiposTurno[turno.turno]?.nombre || turno.turno;
-                }
-
-                const tipoTurnoNombre = this.tiposTurno[turno.turno]?.nombre || turno.turno;
-                // Incapacidad/vacaciones: se informan sus horas reconocidas (p. ej. 7,33) solo si
-                // ese día contó para la jornada (semana con turnos, no domingo ni festivo).
-                // Es informativo: no se suma en ninguna columna de recargos ni extras.
-                const horasReconocidas = (turno.horasIncapacidad || 0) + (turno.horasVacaciones || 0);
-                const horasInforme = totalHorasTurno > 0 ? totalHorasTurno : horasReconocidas;
-
-                const filaHoja = data.length + 2;
-                if (data.length > 0 && primeraFilaEmpleado) separadoresEmpleado.push(filaHoja);
-                else if (data.length > 0 && primeraFilaSemana) separadores.push(filaHoja);
-                primeraFilaEmpleado = false;
-                primeraFilaSemana = false;
-
-                rellenos.push({ r: filaHoja, c: 3, color: this._colorTurno(turno.turno) });
-                data.push([
-                    empleado.documento,
-                    empleado.nombre,
-                    turno.fecha.toLocaleDateString('es-CO'),
-                    tipoTurnoNombre,
-                    horarioEntrada,
-                    horarioSalida,
-                    this._formatearNumeroExcel(horasInforme),
-                    this._formatearNumeroExcel(turno.extrasOrdinarias),
-                    this._formatearNumeroExcel(turno.extrasNocturnas),
-                    this._formatearNumeroExcel(turno.horasFestivas),
-                    this._formatearNumeroExcel(turno.horasNocturnasFestivas),
-                    this._formatearNumeroExcel(turno.extrasFestivas),
-                    this._formatearNumeroExcel(turno.extrasNocturnasFestivas),
-                    this._formatearNumeroExcel(turno.horasNocturnas),
-                    turno.dia
-                ]);
-
-                Object.keys(totales).forEach((k) => { totales[k] += turno[k] || 0; });
-            });
-        });
-    });
-
-    // Fila de totales
-    const footer = [
-      "", "", "", "", "", "", "TOTALES:",
-      this._formatearNumeroExcel(totales.extrasOrdinarias),
-      this._formatearNumeroExcel(totales.extrasNocturnas),
-      this._formatearNumeroExcel(totales.horasFestivas),
-      this._formatearNumeroExcel(totales.horasNocturnasFestivas),
-      this._formatearNumeroExcel(totales.extrasFestivas),
-      this._formatearNumeroExcel(totales.extrasNocturnasFestivas),
-      this._formatearNumeroExcel(totales.horasNocturnas),
-      ""
-    ];
-
-    const cols = [ {wch: 15}, {wch: 30}, {wch: 12}, {wch: 20}, {wch: 18}, {wch: 18}, {wch: 15}, {wch: 12}, {wch: 12}, {wch: 14}, {wch: 14}, {wch: 14}, {wch: 14}, {wch: 12}, {wch: 12} ];
-
-    return { data: [header1, header2, ...data, footer], cols, rellenos, separadores, separadoresEmpleado };
   }
 }
 
-// Colores identificativos que los conceptos base conservan siempre
+// Colores de fábrica de los conceptos base (editables en Configuración del sistema)
 SistemaTurnosMejorado.COLORES_CONCEPTOS_FIJOS = Object.freeze({
   I: "#1E88E5",  // Incapacidad: azul
   SC: "#9E9E9E", // Sin contrato: gris
@@ -5244,4 +2767,6 @@ document.addEventListener("DOMContentLoaded", () => {
 // Exportar la clase para entornos Node (tests automatizados)
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = SistemaTurnosMejorado;
+  // En Node (pruebas) se cargan aquí los módulos; en el navegador los carga INICIO_TURNOS.html
+  ["festivos", "motor", "vigencias", "config_sistema", "resultados", "persistencia", "excel", "empleados", "historial", "respaldo"].forEach((m) => require(`./modulos/${m}.js`));
 }

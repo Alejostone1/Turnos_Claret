@@ -33,7 +33,7 @@ seccion("Tope semanal de 42 horas");
 }
 
 // ─── Incapacidad y vacaciones ─────────────────────────────────────────────
-seccion("Incapacidad y vacaciones (7,33 h; no domingo ni festivo; requiere turno real)");
+seccion("Incapacidad y vacaciones (7 h; no domingo ni festivo; requiere turno real)");
 {
   const { semana } = calcular([["C", "I", "I", "I", "I", "I", "I"]]);
   assert("Incapacidad lunes a sábado sin trabajo: 0 horas computables", semana.resumen.horasIncapacidad, 0);
@@ -47,22 +47,22 @@ seccion("Incapacidad y vacaciones (7,33 h; no domingo ni festivo; requiere turno
 }
 {
   const { semana } = calcular([["C", "I", "D", "C", "C", "C", "C"]]);
-  assert("Incapacidad lunes + un turno trabajado: 7,33 horas reconocidas", semana.resumen.horasIncapacidad, 7.33);
+  assert("Incapacidad lunes + un turno trabajado: 7 horas reconocidas", semana.resumen.horasIncapacidad, 7);
   assert("El día de incapacidad no genera horas ordinarias", semana.turnos[1].horasOrdinarias, 0);
 }
 {
-  // Ejemplo obligatorio 2.3: 3 turnos de 11 h + 7,33 h de incapacidad = 40,33 h
+  // Ejemplo obligatorio 2.3: 3 turnos de 11 h + 7 h de incapacidad = 40,33 h
   const { semana } = calcular([["I", "I", "D", "D", "D", "C", "C"]]);
   assert("Ejemplo 2.3: 33 horas trabajadas", r2(semana.resumen.totalHoras), 33);
-  assert("Ejemplo 2.3: 7,33 h de incapacidad (el domingo no suma)", semana.resumen.horasIncapacidad, 7.33);
+  assert("Ejemplo 2.3: 7 h de incapacidad (el domingo no suma)", semana.resumen.horasIncapacidad, 7);
   assert("Ejemplo 2.3: 0 extras (40,33 < 42)", extras(semana.resumen), 0);
 }
 {
-  // Vacaciones lun–mié (21,99 h) y luego tres turnos de 11 h (33 h): las vacaciones cuentan
+  // Vacaciones lun–mié (21 h) y luego tres turnos de 11 h (33 h): las vacaciones cuentan
   // para la jornada pero no para extras → 33 h trabajadas < 42 → 0 extras
   const { semana } = calcular([["V", "V", "V", "V", "D", "D", "D"]]);
   assert("Vacaciones en domingo: 0 horas", semana.turnos[0].horasVacaciones, 0);
-  assert("Vacaciones lun–mié: 21,99 horas reconocidas", semana.resumen.horasVacaciones, 21.99);
+  assert("Vacaciones lun–mié: 21 horas reconocidas", semana.resumen.horasVacaciones, 21);
   assert("Vacaciones no generan extras: 0 extras con 33 h de turnos", extras(semana.resumen), 0);
   assert("Vacaciones: las 33 h de turnos son ordinarias", r2(semana.resumen.horasOrdinarias), 33);
   assert("Vacaciones cubren la jornada: 0 horas faltantes", semana.resumen.horasDeuda, 0);
@@ -241,7 +241,7 @@ seccion("Resultados individuales y exportación a Excel");
   const hoja = (nombre) => libro.hojas.find((h) => h.nombre === nombre);
   assert("Hojas con nombres claros",
     libro.hojas.map((h) => h.nombre),
-    ["Informe Horas Extras", "Novedades de Nómina", "Liquidación de Pago", "Resumen Total Horas", "Semana 1", "Resumen de Turnos"]);
+    ["Informe Horas Extras", "Novedades de Nómina", "Liquidación de Pago", "Resumen Total Horas", "Semana 1", "Resumen de Turnos", "Reglas aplicadas"]);
 
   const ana = app.empleados.get("1");
   const resumenAna = app.calcularResumenPeriodo(ana);
@@ -255,7 +255,7 @@ seccion("Resultados individuales y exportación a Excel");
     return undefined;
   };
   assert("Excel = pantalla: horas ordinarias", valor("1", "Horas Ordinarias"), resumenAna.horasOrdinarias);
-  assert("Excel = pantalla: vacaciones reconocidas", valor("1", "Horas reconocidas por vacaciones (jornada, no extras)"), resumenAna.horasVacaciones);
+  assert("Excel = pantalla: vacaciones reconocidas", valor("1", "Horas reconocidas por vacaciones"), resumenAna.horasVacaciones);
   assert("Excel = pantalla: total trabajadas", valor("1", "TOTAL HORAS TRABAJADAS"), resumenAna.totalHoras);
 
   const liq = app.calcularLiquidacionEmpleado(ana);
@@ -296,18 +296,33 @@ seccion("Documento, contraseña y colores fijos");
 
   app.configuracion.tiposTurnoEspeciales.I.color = "#000000";
   app.actualizarTiposTurno();
-  assert("Incapacidad conserva su azul aunque se cambie la configuración", app.obtenerColorTurno("I").bg, "#1E88E5");
-  assert("Colores fijos", ["I", "SC", "PR", "A", "V"].map((c) => app.tiposTurno[c].color),
-    ["#1E88E5", "#9E9E9E", "#9CCC65", "#E53935", "#2E7D32"]);
+  assert("El color de incapacidad es configurable y se aplica en todo el sistema",
+    [app.obtenerColorTurno("I").bg, app.tiposTurno.I.color, app._colorTurno("I")], ["#000000", "#000000", "#000000"]);
+  assert("Colores de fábrica de los demás conceptos", ["SC", "PR", "A", "V"].map((c) => app.tiposTurno[c].color),
+    ["#9E9E9E", "#9CCC65", "#E53935", "#2E7D32"]);
 
   localStorage.setItem("configuracionTurnos", JSON.stringify({
     ...app.configuracion,
-    versionConceptos: 2,
-    tiposTurnoEspeciales: { ...app.configuracion.tiposTurnoEspeciales, I: { nombre: "Incapacitado", horas: 7, descripcion: "Incapacidad", color: "#42A5F5" } },
+    versionConceptos: 3,
+    tiposTurnoEspeciales: {
+      ...app.configuracion.tiposTurnoEspeciales,
+      I: { nombre: "Incapacitado", horas: 7.33, descripcion: "Incapacidad", color: "#42A5F5" },
+      V: { nombre: "Vacaciones", horas: 7.33, descripcion: "Vacaciones", color: "#2E7D32" },
+      PR: { nombre: "Permiso remunerado", horas: 8, descripcion: "Permiso remunerado", color: "#9CCC65" },
+    },
   }));
   const migrada = app.cargarConfiguracion();
-  assert("Migración: incapacidad de 7 h pasa a 7,33 h", migrada.tiposTurnoEspeciales.I.horas, 7.33);
-  assert("Migración: se restaura el color fijo", migrada.tiposTurnoEspeciales.I.color, "#1E88E5");
+  assert("Migración v4: incapacidad guardada en 7,33 h vuelve a 7 h", migrada.tiposTurnoEspeciales.I.horas, 7);
+  assert("Migración v4: vacaciones guardadas en 7,33 h vuelven a 7 h", migrada.tiposTurnoEspeciales.V.horas, 7);
+  assert("Migración v4: un valor personalizado se respeta (PR 8 h)", migrada.tiposTurnoEspeciales.PR.horas, 8);
+  assert("Migración: se respeta el color guardado", migrada.tiposTurnoEspeciales.I.color, "#42A5F5");
+  assert("Migración v5: efectos explícitos (I, V, PR jornada; A no aplica; SC reduce el tope)",
+    ["I", "V", "PR", "A", "SC"].map((c) => migrada.tiposTurnoEspeciales[c].comportamiento),
+    ["jornada", "jornada", "jornada", "ninguno", "reduce_tope"]);
+  assert("Migración v5: se informan I y V en el Excel, PR no", ["I", "V", "PR"].map((c) => migrada.tiposTurnoEspeciales[c].informarExcel), [true, true, false]);
+  localStorage.clear();
+  const nueva = crearApp().configuracion.tiposTurnoEspeciales;
+  assert("Instalación nueva: incapacidad y vacaciones de 7 h", [nueva.I.horas, nueva.V.horas], [7, 7]);
 }
 
 seccion("Período y regla de 24 horas");
@@ -364,8 +379,328 @@ seccion("V10: incapacidad y vacaciones no cargan a extras");
   const { semana } = calcular([["I", "I", "I", "D", "D", "D", "D"]], { inicio: "2026-11-08" });
   assert("Solo los turnos suman extras: 44 h − 42 = 2 extras", extras(semana.resumen), 2);
   assert("Las 2 extras caen el sábado 14", [r2(extras(semana.turnos[5])), r2(extras(semana.turnos[6]))], [0, 2]);
-  assert("La incapacidad se sigue informando: 7,33 h lunes y martes", [semana.turnos[0].horasIncapacidad, semana.turnos[1].horasIncapacidad, semana.turnos[2].horasIncapacidad], [0, 7.33, 7.33]);
-  assert("Total de incapacidad reconocida en la semana: 14,66 h", semana.resumen.horasIncapacidad, 14.66);
+  assert("La incapacidad se sigue informando: 7 h lunes y martes", [semana.turnos[0].horasIncapacidad, semana.turnos[1].horasIncapacidad, semana.turnos[2].horasIncapacidad], [0, 7, 7]);
+  assert("Total de incapacidad reconocida en la semana: 14 h", semana.resumen.horasIncapacidad, 14);
+}
+
+seccion("Configuración del sistema integrada con el motor");
+{
+  const app = crearApp();
+  agregarEmpleado(app, { documento: "1", inicio: SEMANA, semanas: [["C", "S7", "S7", "S7", "S7", "S7", "X10"]] });
+  app.calcularTurnos();
+  const antes = app.calcularLiquidacionEmpleado(app.empleados.get("1")).total;
+
+  const b = app.crearBorradorConfiguracion();
+  assert("El borrador trae los valores actuales", [b.porcentajes.extraDiurna, b.nocturno.inicio, b.codigos.horasExtrasDiurnas, b.conceptos.I.horas], [25, "19:00", "045", 7]);
+  b.porcentajes.extraDiurna = 50;
+  assert("Editar el borrador no cambia el motor hasta guardar", app.configuracion.extraDiurna.porcentaje, 25);
+
+  b.codigos.horasExtrasNocturnas = "045";
+  b.nocturno.fin = "19:00";
+  b.conceptos.I.horas = 30;
+  b.porcentajes.recargoFestivo = -5;
+  const errores = app.validarBorradorConfiguracion(b).map((e) => e.campo);
+  assert("Validación: código repetido, horario igual, horas y porcentaje fuera de rango",
+    [errores.includes("codigo-horasExtrasNocturnas"), errores.includes("nocturno"), errores.includes("concepto-horas-I"), errores.includes("porcentaje-recargoFestivo")],
+    [true, true, true, true]);
+
+  const ok = app.crearBorradorConfiguracion();
+  ok.porcentajes.extraDiurna = 50;
+  assert("Un borrador correcto no tiene errores", app.validarBorradorConfiguracion(ok), []);
+  app.aplicarBorradorConfiguracion(ok);
+  app.calcularTurnos();
+  const despues = app.calcularLiquidacionEmpleado(app.empleados.get("1")).total;
+  const valorHora = 1750905 / 210;
+  assert("Divisor de la hora con jornada de 42 h", app.horasMensualesOrdinarias(), 210);
+  assert("Hora ordinaria con el mínimo 2026: $8.338", Math.round(app._valorHoraBase().valorHora), 8338);
+  assert("Guardar aplica el porcentaje: 3 extras pasan de 125% a 150%", Math.round(despues - antes), Math.round(3 * valorHora * 0.25));
+  assert("Se guarda en el navegador", JSON.parse(localStorage.getItem("configuracionTurnos")).extraDiurna.porcentaje, 50);
+}
+
+seccion("Efecto configurable de los conceptos");
+{
+  // Lunes V y martes a sábado 10 h: 50 h trabajadas
+  const semanaV = (efecto, informar) => {
+    const app = crearApp();
+    const b = app.crearBorradorConfiguracion();
+    b.conceptos.V.comportamiento = efecto;
+    if (informar !== undefined) b.conceptos.V.informarExcel = informar;
+    app.aplicarBorradorConfiguracion(b);
+    agregarEmpleado(app, { documento: "1", inicio: SEMANA, semanas: [["C", "V", "X10", "X10", "X10", "X10", "X10"]] });
+    app.calcularTurnos();
+    return app.empleados.get("1").resultados[0];
+  };
+  let s = semanaV("jornada");
+  assert("Vacaciones 'aplica para jornada': extras solo de lo trabajado (50 − 42 = 8)", [extras(s.resumen), s.resumen.horasVacaciones, s.resumen.horasDeuda], [8, 7, 0]);
+  s = semanaV("jornada_extras");
+  assert("Vacaciones 'jornada y extras': 7 h cuentan hacia las 42 → 7 + 50 − 42 = 15 extras", [extras(s.resumen), s.resumen.horasVacaciones], [15, 7]);
+  s = semanaV("ninguno");
+  assert("Vacaciones 'no aplica': no cubre jornada ni se informa", [extras(s.resumen), s.resumen.horasVacaciones, s.horasEquivalentesTope], [8, 0, 0]);
+  s = semanaV("jornada", false);
+  assert("Sin 'informar en el Excel': cubre la jornada pero no se informa", [s.resumen.horasVacaciones, s.horasEquivalentesTope], [0, 7]);
+
+  const app = crearApp();
+  agregarEmpleado(app, { documento: "1", inicio: SEMANA, semanas: [["C", "A", "X10", "X10", "X10", "X10", "X10"]] });
+  app.calcularTurnos();
+  assert("Ausencia 'no aplica': las horas sobre 42 trabajadas son extras (50 − 42 = 8)", extras(app.empleados.get("1").resultados[0].resumen), 8);
+
+  const malo = app.crearBorradorConfiguracion();
+  malo.conceptos.V.comportamiento = "resta";
+  malo.conceptos.I.color = "azul";
+  const campos = app.validarBorradorConfiguracion(malo).map((e) => e.campo);
+  assert("Validación: efecto y color inválidos", [campos.includes("concepto-efecto-V"), campos.includes("concepto-color-I")], [true, true]);
+
+  const otro = crearApp();
+  otro.configuracion.tiposTurnoEspeciales.PNR = { nombre: "Permiso no remunerado", horas: 7, descripcion: "Permiso no remunerado", color: "#546E7A" };
+  assert("Un 'permiso no remunerado' sin efecto guardado no se toma como remunerado", otro._obtenerComportamientoConceptoEspecial("PNR"), "ninguno");
+}
+
+seccion("Empleados guardados (maestro) y copia de turnos");
+{
+  const app = crearApp();
+  const r = app.importarMaestroDesdeFilas([
+    ["Documento", "Nombre completo", "Salario mensual", "Cargo"],
+    [1012345678, "  Ana María   Pérez ", 1750905, "Auxiliar"],
+    ["0098765432", "Luis Gómez", "2.500.000", ""],
+    ["", "Sin documento", 1750905, ""],
+    ["12a", "Documento malo", 1750905, ""],
+    [1012345678, "Repetido", 1750905, ""],
+    ["", "", "", ""],
+  ]);
+  assert("Carga desde Excel: 2 nuevos y 3 filas con error (sin documento, con letras, repetido)",
+    [r.nuevos, r.actualizados, r.errores.map((e) => e.fila)], [2, 0, [4, 5, 6]]);
+  assert("Se normalizan nombre, salario y el 0 inicial del documento",
+    app.leerMaestro().map((e) => [e.documento, e.nombre, e.salario]),
+    [["1012345678", "Ana María Pérez", 1750905], ["0098765432", "Luis Gómez", 2500000]]);
+  const r2b = app.importarMaestroDesdeFilas([["Documento", "Nombre completo", "Salario mensual"], ["0098765432", "Luis Gómez", 2600000]]);
+  assert("Volver a cargar un documento lo actualiza", [r2b.nuevos, r2b.actualizados, app.buscarEnMaestro("0098765432").salario], [0, 1, 2600000]);
+  assert("Archivo sin títulos: se explica el error", app.importarMaestroDesdeFilas([["a", "b"]]).errores.length, 1);
+  assert("El formato de carga trae las columnas esperadas", app.construirFormatoMaestro()[0].filas[0], ["Documento", "Nombre completo", "Salario mensual", "Cargo"]);
+
+  const b = app.crearBorradorConfiguracion();
+  b.salarioMinimo = 1900000;
+  app.aplicarBorradorConfiguracion(b);
+  assert("Al subir el salario mínimo, quien lo ganaba en Empleados pasa al nuevo",
+    [app.buscarEnMaestro("1012345678").salario, app.buscarEnMaestro("0098765432").salario], [1900000, 2600000]);
+
+  const origen = agregarEmpleado(app, { documento: "1", inicio: SEMANA, semanas: [["C", "D", "N", "C", "D", "D", "V"], ["D", "C", "C", "N", "N", "C", "D"]] });
+  agregarEmpleado(app, { documento: "2", inicio: SEMANA, semanas: [["D", "D", "D", "D", "D", "D", "D"], ["N", "N", "N", "N", "N", "N", "N"]] });
+  const turnosDe = (doc) => [...app.empleados.get(doc).turnosGuardados.entries()].sort().map(([k, v]) => `${k}:${v.turno}`).join(",");
+  app.copiarTurnosEntreEmpleados("1", "2", 2);
+  assert("Copiar una semana: solo cambia esa semana", turnosDe("2").includes("2026-10-18:D") && turnosDe("2").includes("2026-10-25:D") && turnosDe("2").includes("2026-10-26:C"), true);
+  const dias = app.copiarTurnosEntreEmpleados("1", "2");
+  assert("Copiar todo el período: quedan iguales", [dias, turnosDe("2") === turnosDe("1")], [14, true]);
+  assert("Copiar sobre sí mismo no hace nada", app.copiarTurnosEntreEmpleados("1", "1"), 0);
+  origen.turnosGuardados.get("2026-10-19").turno = "N";
+  assert("La copia es independiente del original", app.empleados.get("2").turnosGuardados.get("2026-10-19").turno, "D");
+  localStorage.clear();
+}
+
+seccion("Cierre de períodos e historial");
+{
+  const app = crearApp();
+  agregarEmpleado(app, { documento: "1", nombre: "Ana", inicio: SEMANA, semanas: [["C", "X10", "X10", "X10", "X10", "X10", "X10"]] });
+  agregarEmpleado(app, { documento: "2", nombre: "Luis", salario: 3000000, inicio: SEMANA, semanas: [["C", "S7", "S7", "S7", "S7", "S7", "S7"]] });
+  app.calcularTurnos();
+  const enPesos = app.resumenEnPesos();
+  const valorHora = 1750905 / 210;
+  assert("Resumen en pesos: 18 extras diurnas de Ana a 125 %", [enPesos.filas[0].horasExtras, enPesos.filas[0].valorExtras], [18, Math.round(18 * valorHora * 1.25)]);
+  assert("Total de la nómina = suma de los empleados", enPesos.totales.total, enPesos.filas.reduce((s, f) => s + f.total, 0));
+
+  const registro = app.cerrarPeriodoActual({ confirmar: false });
+  assert("Cerrar período lo guarda en el historial", [app.leerHistorial().length, registro.inicio, registro.fin], [1, "2026-10-18", "2026-10-24"]);
+
+  const b = app.crearBorradorConfiguracion();
+  b.porcentajes.extraDiurna = 50;
+  app.aplicarBorradorConfiguracion(b);
+  app.calcularTurnos();
+  const t = app.instanciaDePeriodoCerrado(app.leerHistorial()[0]);
+  assert("El período cerrado conserva sus reglas aunque cambie la configuración",
+    [Math.round(t.calcularLiquidacionEmpleado(t.empleados.get("1")).total), registro.resumen.filas[0].total], [registro.resumen.filas[0].total, registro.resumen.filas[0].total]);
+  assert("…mientras el período actual ya usa el porcentaje nuevo", Math.round(app.calcularLiquidacionEmpleado(app.empleados.get("1")).total) > registro.resumen.filas[0].total, true);
+  assert("El Excel del período cerrado se arma con sus datos", t.construirLibroExcel().hojas.some((h) => h.nombre === "Reglas aplicadas"), true);
+
+  app.cerrarPeriodoActual({ confirmar: false });
+  assert("Cerrar otra vez el mismo período lo reemplaza", app.leerHistorial().length, 1);
+  assert("Período anterior para comparar", [app.periodoAnterior("2026-10-25")?.inicio, app.periodoAnterior("2026-10-18")], ["2026-10-18", null]);
+  app.eliminarPeriodoCerrado(registro.id);
+  assert("Eliminar un período cerrado", app.leerHistorial().length, 0);
+  localStorage.clear();
+}
+
+seccion("Respaldo de datos");
+{
+  const app = crearApp();
+  app.guardarConfiguracion();
+  app.guardarEmpleadoMaestro({ documento: "1010", nombre: "Ana Pérez", salario: 1750905, cargo: "Auxiliar" });
+  agregarEmpleado(app, { documento: "1", inicio: SEMANA, semanas: [["C", "D", "D", "D", "D", "D", "D"]] });
+  app.calcularTurnos();
+  app.cerrarPeriodoActual({ confirmar: false });
+  const respaldo = JSON.parse(JSON.stringify(app.construirRespaldo()));
+  assert("El respaldo trae configuración, programación, empleados y períodos cerrados",
+    [Boolean(respaldo.datos.configuracion), respaldo.datos.programacion.empleados.length, respaldo.datos.empleados.length, respaldo.datos.periodosCerrados.length], [true, 1, 1, 1]);
+  assert("Describe su contenido", app.describirRespaldo(respaldo), "configuración, 1 empleado guardado, 1 período cerrado, programación en curso con 1 empleado");
+  assert("Un archivo que no es respaldo se rechaza", app.validarRespaldo({ hola: 1 }).length > 0, true);
+  assert("Un respaldo dañado se rechaza", app.validarRespaldo({ ...respaldo, datos: { ...respaldo.datos, empleados: "x" } }).length, 1);
+
+  localStorage.clear();
+  assert("Al restaurar vuelven todos los datos", [app.aplicarRespaldo(respaldo), app.leerMaestro().length, app.leerHistorial().length, Boolean(app.leerEstadoProgramacion())], [[], 1, 1, true]);
+  const nueva = new app.constructor({ skipUI: true });
+  assert("Una app nueva arranca con la configuración restaurada", nueva.configuracion.tiposTurnoEspeciales.V.horas, 7);
+  localStorage.clear();
+}
+
+seccion("Porcentajes por fecha de vigencia");
+{
+  const app = crearApp();
+  assert("Viene programado el cambio de ley del 1 jul 2027", app.porcentajesProgramados().map((p) => p.desde), ["2027-07-01"]);
+  assert("30 jun 2027: festivo 90 %", app.porcentajesEn("2027-06-30").recargoFestivo, 90);
+  assert("1 jul 2027: festivo 100 %, extra festiva diurna 125 %, nocturna 175 %",
+    [app.porcentajesEn("2027-07-01").recargoFestivo, app.porcentajesEn("2027-07-01").extraDiurnaFestiva, app.porcentajesEn("2027-07-01").extraNocturnaFestiva], [100, 125, 175]);
+  // Domingo 27 jun (antes del cambio) y domingo 4 jul (después), 7 h cada uno, con lunes libre
+  agregarEmpleado(app, { documento: "1", inicio: "2027-06-27", semanas: [
+    ["S7", "C", "S7", "S7", "S7", "S7", "S7"],
+    ["S7", "C", "S7", "S7", "S7", "S7", "S7"],
+  ] });
+  app.calcularTurnos();
+  const emp = app.empleados.get("1");
+  const festivos = app.calcularLiquidacionEmpleado(emp).conceptos.filter((c) => c.etiqueta === "Recargo Festivo").map((c) => [c.porcentaje, c.horas]);
+  assert("Un período que cruza el cambio paga cada domingo con su porcentaje", festivos, [[90, 7], [100, 7]]);
+  assert("La etiqueta muestra los dos porcentajes", app.textoPorcentajePeriodo(emp, "recargoFestivo"), "90% y 100%");
+  const valorHora = 1750905 / 210;
+  const totalFestivo = app.calcularLiquidacionEmpleado(emp).conceptos.filter((c) => c.etiqueta === "Recargo Festivo").reduce((s, c) => s + c.subtotal, 0);
+  assert("Valor: 7 h × 90 % + 7 h × 100 %", Math.round(totalFestivo), Math.round(7 * valorHora * 0.9 + 7 * valorHora * 1.0));
+
+  const otro = crearApp();
+  otro.configuracion.porcentajesProgramados = [];
+  assert("Si se borran los cambios programados, rige el porcentaje actual", otro.porcentajesEn("2027-08-01").recargoFestivo, 90);
+}
+
+seccion("Semana partida entre dos períodos");
+{
+  const periodo = (ini, fin) => {
+    const app = crearApp();
+    app.agregarEmpleado("1", "Prueba", 1750905, ini, fin);
+    const emp = app.empleados.get("1");
+    for (let d = 18; d <= 31; d++) {
+      const fecha = new Date(2026, 9, d);
+      emp.turnosGuardados.set(app._fechaKey(fecha), { turno: fecha.getDay() ? "X10" : "C" });
+    }
+    app.calcularTurnos();
+    return { app, emp, r: app.calcularResumenPeriodo(emp) };
+  };
+  const p1 = periodo("2026-10-18", "2026-10-21"); // domingo a miércoles
+  const p2 = periodo("2026-10-22", "2026-10-31"); // jueves a sábado siguiente
+  assert("Período 1 paga solo sus días (30 h, 0 extras: aún no llega a 42)", [p1.r.totalHoras, extras(p1.r)], [30, 0]);
+  assert("Período 2 paga sus días con la semana calculada desde el domingo (36 extras)", [p2.r.totalHoras, extras(p2.r)], [90, 36]);
+  assert("Entre los dos se pagan 36 extras, como la semana real (no 54)", extras(p1.r) + extras(p2.r), 36);
+  assert("La semana sigue calculándose completa (tope y horas de otro período)",
+    [p2.emp.resultados[0].resumenSemanaCompleta.totalHoras, p2.emp.resultados[0].horasFueraDelPeriodo], [60, 30]);
+  const informe = p1.app._generarDatosInformeHorasExtras().data;
+  const fechaFuera = new Date(2026, 9, 22).toLocaleDateString("es-CO");
+  assert("El informe para nómina no trae días de otro período", informe.some((f) => f[2] === fechaFuera), false);
+}
+
+seccion("Semanas con festivo entre semana");
+{
+  const semana = (inicio, turnos) => {
+    const app = crearApp();
+    agregarEmpleado(app, { documento: "1", inicio, semanas: [turnos] });
+    app.calcularTurnos();
+    return app.empleados.get("1").resultados[0];
+  };
+  // Lunes 2 nov 2026 es festivo (Todos los Santos)
+  let s = semana("2026-11-01", ["C", "X10", "X10", "X10", "X10", "X10", "X10"]);
+  assert("Con día libre: el festivo trabajado solo lleva recargo (10 h festivas, 0 extras ese día)",
+    [r2(s.turnos[1].horasFestivas), extras(s.turnos[1])], [10, 0]);
+  assert("Con día libre: el festivo no suma para las 42 h → extras 50 − 42 = 8", extras(s.resumen), 8);
+  assert("El tope sigue en 42 h", s.horasMaximas, 42);
+
+  s = semana("2026-11-01", ["S7", "X10", "X10", "X10", "X10", "X10", "X10"]);
+  assert("Sin días libres: el festivo suma para extras (domingo 7 extras + 25 de la semana = 32)", extras(s.resumen), 32);
+
+  s = semana("2026-11-01", ["C", "C", "S7", "S7", "S7", "S7", "S7"]);
+  assert("Festivo no trabajado: es descanso remunerado, no deja horas faltantes", s.resumen.horasDeuda, 0);
+  s = semana("2026-11-01", ["C", "C", "X10", "X10", "X10", "X10", "X10"]);
+  assert("Festivo no trabajado no baja el tope: 50 h → 8 extras (no 15)", extras(s.resumen), 8);
+
+  // Viernes 25 dic 2026 es festivo (Navidad)
+  s = semana("2026-12-20", ["C", "X10", "X10", "X10", "X10", "X10", "X10"]);
+  assert("Festivo después de 40 h: sin extras ese día; las extras salen del sábado",
+    [extras(s.turnos[5]), r2(s.turnos[5].horasFestivas), extras(s.turnos[6])], [0, 10, 8]);
+  s = semana("2026-12-20", ["C", "X10", "X10", "X10", "N", "C", "X10"]);
+  assert("Turno nocturno que cruza al festivo: solo las horas del festivo quedan sin sumar",
+    [r2(s.turnos[4].horasNocturnas), r2(s.turnos[4].horasNocturnasFestivas), r2(s.turnos[4].horasFestivoSinExtras)], [5, 6, 6]);
+  assert("…y las extras se calculan con las horas de días normales (45 − 42 = 3)", extras(s.resumen), 3);
+
+  s = semana("2026-10-18", ["C", "X10", "X10", "X10", "X10", "X10", "X10"]);
+  assert("Semana sin festivo: sin cambios (60 − 42 = 18 extras)", extras(s.resumen), 18);
+}
+
+seccion("Salario mínimo configurable");
+{
+  const app = crearApp();
+  assert("Por defecto: salario mínimo 2026", app.salarioMinimo(), 1750905);
+  agregarEmpleado(app, { documento: "1", salario: 1750905, inicio: SEMANA, semanas: [["C", "S7", "S7", "S7", "S7", "S7", "X10"]] });
+  agregarEmpleado(app, { documento: "2", salario: 3000000, inicio: SEMANA, semanas: [["C", "S7", "S7", "S7", "S7", "S7", "X10"]] });
+  app.calcularTurnos();
+  const antes = app.calcularLiquidacionEmpleado(app.empleados.get("1")).total;
+
+  const malo = app.crearBorradorConfiguracion();
+  malo.salarioMinimo = 50000;
+  assert("Un salario mínimo fuera de rango no se acepta", app.validarBorradorConfiguracion(malo).map((e) => e.campo), ["salario-minimo"]);
+
+  const b = app.crearBorradorConfiguracion();
+  assert("El borrador trae el salario mínimo", b.salarioMinimo, 1750905);
+  b.salarioMinimo = 1900000;
+  app._borradorSistema = b;
+  assert("Con el borrador abierto, la hora se calcula con el valor nuevo", Math.round(app._valorHoraBase().valorHora), Math.round(1900000 / 210));
+  assert("El motor no cambia hasta guardar", app.salarioMinimo(), 1750905);
+
+  const cambio = app.aplicarBorradorConfiguracion(b);
+  app._borradorSistema = null;
+  assert("Guardar cambia el salario mínimo", [app.salarioMinimo(), cambio.empleadosActualizados], [1900000, 1]);
+  assert("Quien ganaba el mínimo anterior pasa al nuevo", app.empleados.get("1").salario, 1900000);
+  assert("Un salario distinto no cambia", app.empleados.get("2").salario, 3000000);
+  assert("Se guarda en el navegador", JSON.parse(localStorage.getItem("configuracionTurnos")).salarioMinimo, 1900000);
+  app.calcularTurnos();
+  const despues = app.calcularLiquidacionEmpleado(app.empleados.get("1")).total;
+  assert("La liquidación sube en la misma proporción que el salario", r2(despues / antes), r2(1900000 / 1750905));
+
+  const app2 = new app.constructor({ skipUI: true });
+  assert("Al abrir de nuevo, el sistema conserva el salario mínimo guardado", app2.salarioMinimo(), 1900000);
+  localStorage.clear();
+}
+{
+  const app = crearApp();
+  agregarEmpleado(app, { documento: "1", inicio: SEMANA, semanas: [["C", "C", "NM", "C", "C", "C", "C"]] });
+  const b = app.crearBorradorConfiguracion();
+  b.nocturno = { inicio: "21:00", fin: "05:00" };
+  app.aplicarBorradorConfiguracion(b);
+  app.calcularTurnos();
+  const t = app.empleados.get("1").resultados[0].turnos[2];
+  assert("Horario nocturno nuevo (21:00–05:00): turno 22:00–06:00 da 7 h nocturnas y 1 h diurna", [r2(t.horasNocturnas), r2(t.horasOrdinarias)], [7, 1]);
+}
+{
+  const app = crearApp();
+  const r = app.agregarConceptoAlBorrador({ codigo: "lut", nombre: "Licencia de luto", horas: 7, efecto: "jornada", color: "#00897B" });
+  assert("Nuevo concepto en el borrador", [r.ok, r.codigo], [true, "LUT"]);
+  assert("Código repetido rechazado", app.agregarConceptoAlBorrador({ codigo: "I", nombre: "x", horas: 1 }).ok, false);
+  app.aplicarBorradorConfiguracion(app._borradorSistema);
+  assert("El efecto elegido se respeta en el motor", app._obtenerComportamientoConceptoEspecial("LUT"), "jornada");
+  assert("Los conceptos base conservan su efecto de fábrica", app._obtenerComportamientoConceptoEspecial("I"), "jornada");
+  agregarEmpleado(app, { documento: "9", inicio: SEMANA, semanas: [["C", "LUT", "D", "D", "C", "C", "C"]] });
+  app.calcularTurnos();
+  assert("El concepto nuevo cubre horas faltantes (42 − 22 − 7 = 13)", app.empleados.get("9").resultados[0].resumen.horasDeuda, 13);
+}
+{
+  const app = crearApp();
+  const b = app.crearBorradorConfiguracion();
+  b.conceptos.V.horas = 8;
+  app.aplicarBorradorConfiguracion(b);
+  agregarEmpleado(app, { documento: "5", inicio: SEMANA, semanas: [["C", "V", "D", "C", "C", "C", "C"]] });
+  app.calcularTurnos();
+  assert("Las horas de vacaciones configuradas llegan al cálculo", app.empleados.get("5").resultados[0].resumen.horasVacaciones, 8);
 }
 
 terminar();
