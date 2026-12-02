@@ -1,6 +1,6 @@
 # Node / Electron
 node_modules/
-archivos/node_modules/
+sistema/archivos/node_modules/
 npm-debug.log*
 
 # Vercel
@@ -13,9 +13,10 @@ desktop.ini
 .idea/
 .vscode/
 
-# Temporary artifacts
+# Temporales
 *.tmp
 *.temp
+sistema/__*.html
 
 # Entregables
 *.zip

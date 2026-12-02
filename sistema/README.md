@@ -45,8 +45,15 @@ El sistema permite programar turnos por empleado y calcular automáticamente rec
 - Turno manual por día específico.
 - Configuración de alimentación (sin, predefinida, personalizada).
 - Motor de cálculo minuto a minuto con clasificación **cronológica** al cruzar el tope.
-- Tope semanal de 42 h; incapacidad y vacaciones cuentan 7,33 h para la jornada pero no generan extras (ver 10.2).
-- Colores fijos para Incapacidad, Sin contrato, Permiso, Ausencia y Vacaciones.
+- Tope semanal de 42 h; incapacidad y vacaciones cuentan 7 h para la jornada pero no generan extras (ver 10.2).
+- **Semana partida entre dos períodos:** la semana se calcula completa desde el domingo, pero cada período paga solo sus días (no se paga dos veces).
+- **Empleados guardados** con carga desde Excel (formato descargable) y **copia de turnos** de un empleado a otro (período completo o una semana).
+- **Cierre de períodos** con historial: cada período cerrado guarda sus reglas y su Excel sale siempre igual.
+- **Resumen del período en pesos** por empleado y total, comparado con el período anterior cerrado.
+- **Porcentajes por fecha de vigencia** (ya programado el cambio del 1 jul 2027 de la Ley 2466 de 2025).
+- **Respaldo** de todos los datos en un archivo, restauración y recordatorio semanal.
+- Funciona **sin internet**: las librerías de Excel y del manual vienen dentro del sistema.
+- Conceptos de nómina configurables: horas, color (aplicado en todo el sistema) y cómo cuentan (no aplica, jornada, jornada y extras, reduce el tope).
 - Pre-guardado persistente: la programación se recupera al recargar la página.
 - Resultados **individuales** por empleado y resultados generales.
 - Configuración del sistema protegida con contraseña.
@@ -126,9 +133,16 @@ El sistema ya tiene fallback: si `window.electronAPI` no existe, exporta el Exce
 ├── vercel.json
 ├── README.md
 ├── .gitignore
+├── INFORME_AUDITORIA.md
+├── docs/
+│   └── MANUAL_DESARROLLADOR.md
 ├── archivos/
-│   ├── TURNOS.js
+│   ├── TURNOS.js            (núcleo de la clase)
 │   ├── TURNOS.css
+│   ├── modulos/             (festivos, motor, vigencias, config_sistema, resultados,
+│   │                         persistencia, excel, empleados, historial, respaldo)
+│   ├── vendor/              (xlsx-js-style 1.2.0 y marked 12.0.2, sin internet)
+│   ├── manual/              (capturas del manual de usuario)
 │   ├── instructivo.js
 │   ├── instructivo.md
 │   ├── main.js
@@ -221,53 +235,67 @@ flowchart TD
 Fórmula base:
 
 ```text
-Valor hora ordinaria = salario mensual / 220
+Valor hora ordinaria = salario mensual / 210   (42 h / 6 días × 30 días, desde el 15 jul 2026)
 ```
+
+El **salario mínimo** se configura en *Configuración del sistema* (por defecto $1.750.905, el de 2026). Con él empiezan el salario base del período y el de cada empleado nuevo. Al cambiarlo y guardar, los empleados que ganaban el mínimo anterior pasan al nuevo y todo se recalcula.
 
 ### 10.1 Tope semanal y horas extras
 
 - El tope base es **42 horas por semana** (domingo a sábado). El acumulado se reinicia cada domingo.
 - Los días se recorren en orden llevando un **acumulado semanal**. Para las extras solo suman las horas realmente trabajadas (turnos dinámicos y manual). Incapacidad y vacaciones cuentan para la jornada, no para extras (10.2).
 - Cada minuto trabajado se clasifica **cronológicamente**: lo anterior al instante en que se alcanza el tope es ordinario; lo posterior es extra, con la naturaleza (diurna/nocturna, hábil/festiva) del momento en que ocurre.
-- Los festivos no trabajados **no reducen** el tope.
+- Los festivos no trabajados **no reducen** el tope: son descanso remunerado y cubren 7 h de la jornada (no quedan horas faltantes).
+- **Festivo entre semana trabajado:** si la semana tiene al menos un día libre (`C`), sus horas solo llevan recargo festivo y **no** suman al acumulado de extras. Si la semana no tiene días libres, suman como cualquier día.
 - Domingo trabajado sin ningún día libre (`C`) en la semana: sus horas se liquidan como extras.
 
 ### 10.2 Conceptos especiales
 
 Los conceptos especiales **no son horas trabajadas**: nunca generan horas ordinarias, extras ni recargos por sí mismos.
 
-| Concepto | Código | Horas por defecto | Efecto en el tope de 42 h |
-|---|---|---:|---|
-| Incapacidad | `I` | 7,33 | Cuenta para la **jornada** (cubre horas faltantes y se informa), excepto domingo y festivo, y solo si la semana tiene turnos. **No** suma para extras |
-| Vacaciones | `V` | 7,33 | Igual que incapacidad |
-| Permiso remunerado | `PR` | 7 | No suma; solo cubre la deuda semanal |
-| Ausencia | `A` | 7 | Resta sus horas del acumulado |
-| Sin contrato | `SC` | 7 | Reduce el tope en sus horas (lunes a sábado) |
-| Libre | `C` | 0 | Sin efecto |
+Cada concepto tiene un efecto configurable (*Configuración del sistema → Conceptos de nómina*):
+
+| Efecto | Qué hace |
+|---|---|
+| No aplica | Solo registra el día |
+| Aplica para jornada | Cubre horas faltantes; **no** suma para extras |
+| Jornada y extras | Cubre horas faltantes y sus horas avanzan el acumulado hacia 42 h (lo trabajado después es extra) |
+| Reduce el tope | Resta sus horas al tope, lunes a sábado |
+
+En domingo y festivo ningún concepto aporta horas. Valores de fábrica:
+
+| Concepto | Código | Horas | Efecto de fábrica | Se informa en Excel |
+|---|---|---:|---|---|
+| Incapacidad | `I` | 7 | Aplica para jornada | Sí |
+| Vacaciones | `V` | 7 | Aplica para jornada | Sí |
+| Permiso remunerado | `PR` | 7 | Aplica para jornada | No |
+| Ausencia | `A` | 7 | No aplica | — |
+| Sin contrato | `SC` | 7 | Reduce el tope | — |
+| Libre | `C` | 0 | Sin efecto | — |
 
 **Ejemplos** (tope 42 h):
 
 | Semana | Trabajadas | I/V para la jornada | Extras |
 |---|---:|---:|---:|
-| Dom `I`, Lun `I`, Mar–Jue turnos de 11 h | 33 h | 7,33 h (el domingo no cuenta) | 0 h (33 < 42) |
-| Dom `V`, Lun–Mié `V`, Jue–Sáb turnos de 11 h | 33 h | 21,99 h | 0 h (33 < 42) |
-| Dom–Mar `I`, Mié–Sáb turnos de 11 h | 44 h | 14,66 h | 2 h (44 − 42, el sábado) |
+| Dom `I`, Lun `I`, Mar–Jue turnos de 11 h | 33 h | 7 h (el domingo no cuenta) | 0 h (33 < 42) |
+| Dom `V`, Lun–Mié `V`, Jue–Sáb turnos de 11 h | 33 h | 21 h | 0 h (33 < 42) |
+| Dom–Mar `I`, Mié–Sáb turnos de 11 h | 44 h | 14 h | 2 h (44 − 42, el sábado) |
 | Lun–Sáb `I`, sin turnos | 0 h | 0 h (sin turno trabajado) | 0 h |
 | Lun `PR`, Mar–Vie turnos de 11 h | 44 h | 0 h | 2 h |
 
 **Deuda semanal:**
 
 ```text
-Deuda = máx(0, Tope − (Horas trabajadas + Horas I/PR/V − Horas A))
+Deuda = máx(0, Tope − (Horas trabajadas + Horas de conceptos que cubren jornada + 7 h por festivo no trabajado))
 ```
 
-Las horas de I/PR/V cubren la deuda excepto en domingo y festivo. Un concepto personalizado cuyo nombre contenga *incapacidad* o *vacaciones* se trata como `I`/`V`; con *permiso remunerado*, como `PR`.
+El efecto de cada concepto se guarda explícito; ya no se deduce del nombre (solo en configuraciones antiguas sin efecto guardado).
 
 ### 10.3 Exportación a Excel
 
 | Hoja | Contenido |
 |---|---|
-| Informe Horas Extras | Formato de importación a nómina (códigos 045, 046, 011, …). Una fila por día trabajado o con concepto. En I/V, "Horas Trabajadas" muestra las horas reconocidas (7,33) solo si ese día contó para la jornada; es informativo y no entra en los totales |
+| Informe Horas Extras | Formato de importación a nómina (códigos 045, 046, 011, …). Una fila por día trabajado o con concepto. En I/V, "Horas Trabajadas" muestra las horas reconocidas (7) solo si ese día contó para la jornada; es informativo y no entra en los totales |
 | Novedades de Nómina | Fechas de incapacidad, vacaciones, permisos, ausencias y sin contrato, con su efecto en el tope |
 | Liquidación de Pago | Valores por concepto y total por empleado (números con formato moneda) |
 | Resumen Total Horas | Totales del período, incluidas horas reconocidas por I/V |
@@ -365,7 +393,7 @@ No requiere configuración adicional porque `vercel.json` ya está incluido.
 - Persistencia en navegador vía `localStorage`.
 - La contraseña de Configuración (`Alejostone`) se valida en el navegador y puede verse en el código fuente: evita cambios accidentales, **no es seguridad real**. Para protección real se requiere un backend con autenticación.
 - La programación pre-guardada vive en el `localStorage` de cada navegador y equipo; no se sincroniza entre equipos.
-- Recursos externos CDN con versión fija: `marked@12.0.2` y `xlsx-js-style@1.2.0` (dependen de disponibilidad del CDN).
+- Librerías incluidas en `archivos/vendor/` con versión fija: `marked@12.0.2` y `xlsx-js-style@1.2.0` (no dependen de internet).
 
 > Recomendación técnica: para máxima resiliencia offline en web, migrar esas librerías a archivos locales versionados en `archivos/`.
 

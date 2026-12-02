@@ -157,8 +157,8 @@ Se ejecutó la aplicación completa en Chrome con un guion automatizado: **46 de
 1. **Días fuera del período:** los días de la semana que quedan fuera del rango (antes del inicio o después del fin) cuentan para el tope, como antes, y **sus horas también se suman** en totales, liquidación y Excel. Si el período siguiente vuelve a incluir esa semana, esas horas podrían liquidarse dos veces. No se cambió porque es una regla de negocio; el Excel ahora los marca con "En período: No". **Requiere su decisión.**
 2. **Contraseña:** se valida en el navegador y puede verse en el código fuente. Evita cambios accidentales, pero no es seguridad real. Para eso se necesita un servidor con autenticación.
 3. **Pre-guardado:** se guarda por navegador y equipo; no se sincroniza entre equipos ni usuarios.
-4. **Librerías por CDN:** sin internet no carga la librería de Excel ni el renderizado del manual.
-5. **Festivos:** lista fija 2025–2027 en el código; hay que ampliarla para 2028.
+4. **Librerías por CDN:** sin internet no carga la librería de Excel ni el renderizado del manual. *(Resuelto en v11: librerías incluidas en `archivos/vendor/`.)*
+5. **Festivos:** lista fija 2025–2027 en el código; hay que ampliarla para 2028. *(Resuelto desde v9: se calculan para cualquier año.)*
 6. **Renovación visual:** se rediseñaron el selector de turnos, los modales, las acciones por empleado, el aviso de recuperación y la cabecera de resultados, sobre el diseño existente. No se rehizo cada pantalla desde cero.
 7. **Archivos antiguos no incluidos en el ZIP:** `archivos/tmp_test_runner.js` (temporal; además espera 23,5 h para el turno de 24 h, cuando la regla vigente da 23 h), `archivos/VALIDACION_CAMBIOS.js`, `archivos/ANALISIS_TOPE_SEMANAL.md`, `archivos/IMPLEMENTACION_CAMBIOS.md` (describen reglas anteriores y contradicen las actuales) y `archivos/desktop.ini`. Siguen en la carpeta del proyecto; no se borraron.
 
@@ -170,3 +170,58 @@ Se ejecutó la aplicación completa en Chrome con un guion automatizado: **46 de
 - **Ahora (v10):** cuentan 7,33 h para la **jornada de 42 h** (cubren horas faltantes y se informan en el Excel), pero **no suman para extras**. Las extras salen solo de los turnos trabajados.
 - Las condiciones para mostrar las 7,33 h no cambian: no en domingo ni festivo, y solo si la semana tiene turnos.
 - Ejemplo: dom–mar incapacitado y mié–sáb turnos de 11 h (44 h) → antes 16,66 h extras; ahora **2 h** extras (44 − 42), el sábado.
+
+---
+
+## 10. Versión 11 (2 dic 2026)
+
+### Incapacidad y vacaciones: 7 h, no 7,33 h
+- **Hallazgo:** desde la versión 5 el valor por defecto era 7,33 h, y la migración `versionConceptos` 3 cambiaba a 7,33 las configuraciones guardadas con 7. El valor correcto es **7 h** (42 h / 6 días).
+- **Corrección:** valor por defecto 7 h y migración `versionConceptos` 4, que devuelve a 7 las configuraciones guardadas con 7,33. Un valor distinto, puesto a mano, se respeta.
+- **Efecto:** 1 día = 7 h, 2 días = 14 h, 3 días = 21 h en la jornada y en el Excel. Las extras no cambian, porque desde la versión 10 incapacidad y vacaciones no suman para extras.
+
+### Configuración del sistema rediseñada
+- Tres pestañas (Recargos y extras, Horario nocturno, Conceptos de nómina) con el mismo estilo de la página principal.
+- **Borrador:** los cambios se aplican al motor solo al oprimir Guardar. Antes cada tecla cambiaba el cálculo en memoria, pero no quedaba guardado al recargar.
+- **Validación:** porcentajes de 0 a 500, códigos de Excel de 2 a 5 dígitos y sin repetir, horario nocturno válido, nombre y horas (0 a 24) de cada concepto. El campo con error se marca y no se guarda.
+- Valor por hora en vivo para cada porcentaje, vista previa del horario nocturno por turno, y creación de conceptos con un formulario (antes eran ventanas del navegador) en el que se escoge su efecto en el cálculo.
+- Al guardar se recalculan todos los empleados. Restaurar valores carga los originales en el borrador.
+- Pruebas nuevas en `test/test_motor.js` (sección "Configuración del sistema integrada con el motor").
+
+### Valor de la hora: divisor 210
+- **Hallazgo:** la hora ordinaria se calculaba como salario / 220 (jornada de 44 h). Desde el 15 de julio de 2026 la jornada es de 42 h y el divisor es 210 (42 / 6 × 30).
+- **Efecto:** con el salario mínimo de 2026 la hora pasa de $7.959 a **$8.338**; extras y recargos suben un 4,8 %. Antes se pagaban por debajo.
+- **Corrección:** `horasMensualesOrdinarias()` calcula el divisor a partir del tope semanal y lo usan la liquidación y la pantalla de configuración.
+- **Porcentajes revisados (dic 2026):** nocturno 35 %, dominical y festivo 90 %, festivo nocturno 125 %, extra diurna 25 %, extra nocturna 75 %, extra festiva diurna 115 %, extra festiva nocturna 165 %, horario nocturno 7:00 p. m. a 6:00 a. m. Todos correctos.
+### Salario mínimo configurable
+- Antes el salario mínimo ($1.750.905) estaba escrito en el código en varios lugares.
+- Ahora se configura en Configuración del sistema (`configuracion.salarioMinimo`). De él salen el salario base del período, el valor propuesto para cada empleado nuevo y la hora ordinaria que se muestra en la configuración.
+- Al guardar un valor nuevo, los empleados que ganaban el mínimo anterior y el salario base del período pasan al nuevo; los demás salarios no cambian. La programación guardada se actualiza.
+- Validación: entre $100.000 y $100.000.000. Si un empleado queda con salario menor al mínimo, el sistema pide confirmación.
+- Pruebas: sección "Salario mínimo configurable" en `test/test_motor.js`.
+
+### Semanas con festivo entre semana
+- **Hallazgo:** las horas trabajadas en un festivo de lunes a sábado sumaban al acumulado de 42 h aunque la semana tuviera día libre. Ejemplo: domingo libre, lunes festivo 10 h y martes a sábado 10 h daba **18 h extras**; con la regla de la empresa son **8 h** (el festivo solo lleva recargo). Además, un festivo no trabajado dejaba 7 h "faltantes".
+- **Regla aplicada:** con al menos un día libre en la semana, las horas del festivo solo llevan recargo festivo y no cuentan para extras; sin días libres, cuentan como cualquier día. Un turno nocturno que cruza al festivo solo excluye las horas que caen en el festivo. Un festivo no trabajado es descanso remunerado: cubre 7 h de la jornada y no baja el tope.
+- Pruebas: sección "Semanas con festivo entre semana" en `test/test_motor.js`.
+
+### Conceptos de nómina configurables
+- **Antes:** los colores de I, SC, PR, A y V estaban fijos en el código; el efecto de los conceptos base no se podía cambiar y en parte se deducía del nombre (un "permiso no remunerado" se habría tomado como remunerado). Las horas de conceptos propios que cubrían jornada no aparecían en ningún total.
+- **Ahora:** cada concepto tiene color editable (se aplica en selector, resultados y Excel, con aviso si se parece a otro), efecto elegible (no aplica, jornada, jornada y extras, reduce el tope) y la opción de informar sus horas. El efecto se guarda explícito (migración `versionConceptos` 5).
+- **Ausencia:** pasa de "resta del acumulado" a **no aplica**. La regla anterior hacía que el trabajador "repusiera" las horas de la ausencia sin pago de extras (ej.: falta el lunes y trabaja 49 h → 0 extras); ahora da 7 h extras.
+- **Excel:** hoja nueva **Reglas aplicadas** con los valores y reglas vigentes al exportar.
+
+### Análisis general y mejoras aprobadas
+- **Semana partida entre dos períodos (pago doble):** una semana que empezaba en un período y terminaba en otro se pagaba completa en los dos. Ejemplo: turnos de 10 h lunes a sábado; período 18–21 oct pagaba 18 extras y el período 22–31 oct volvía a pagar esas 18. Ahora la semana se calcula completa desde el domingo (para saber cuándo empiezan las extras), pero cada período paga solo sus días: 0 + 18 = 18 extras de esa semana. El Informe para nómina y las Novedades ya no traen días de otro período.
+- **Historial y cierre de períodos:** copia fija con turnos, resultados y configuración; Excel reproducible.
+- **Respaldo:** archivo con todos los datos, restauración (con respaldo automático previo) y recordatorio a los 7 días.
+- **Sin internet:** librerías de Excel y del manual incluidas en el sistema.
+- **Porcentajes por vigencia:** cada día se paga con el porcentaje de su fecha; viene programado el cambio de la Ley 2466 (1 jul 2027).
+- **Empleados guardados:** carga desde Excel con validación por fila y formato descargable.
+- **Copiar turnos** de un empleado a otro (período o semana).
+- **Resumen en pesos** por empleado y total, con comparación contra el período anterior cerrado.
+- **Código:** `TURNOS.js` (5.600 líneas) separado en núcleo y 10 módulos por tema, sin cambiar la lógica (verificado: los 203 métodos son idénticos).
+- **Estilos:** se quitaron 330 selectores sin uso (7.470 → 5.080 líneas, 169 KB → 115 KB). Se comprobó con 24 capturas de pantalla antes y después: idénticas píxel a píxel.
+- **No aplicados por decisión de la empresa:** registro de cambios de configuración, aviso de límite de extras (2 h diarias / 12 semanales), cambio de la regla del domingo, contraseña con servidor, pruebas del navegador dentro del proyecto.
+
+- **1 jul 2027 (ya programado):** el dominical y festivo sube a 100 % (festivo nocturno 135 %, extra festiva diurna 125 %, extra festiva nocturna 175 %). Se cambia en Configuración del sistema.
