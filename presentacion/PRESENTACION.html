@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presentación · Sistema de Control de Turnos y Horas Extras</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papel:#EEF1F5;
+  --tinta:#0F1B33;
+  --tinta-2:#45526B;
+  --linea:#CBD3DF;
+  --dia:#F2B632;
+  --noche:#2E4A8B;
+  --festivo:#D9534F;
+  --veinticuatro:#7B5CD6;
+  --blanco:#FFFFFF;
+  /* categorías del cálculo */
+  --c-ord:#059669;
+  --c-rn:#7c3aed;
+  --c-rf:#dc2626;
+  --c-rfn:#be185d;
+  --c-ed:#ea580c;
+  --c-en:#9333ea;
+  --c-efd:#f97316;
+  --c-efn:#db2777;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --texto:"Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --mono:"JetBrains Mono", Consolas, "Courier New", monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0B1426;overflow:hidden}
+body{font-family:var(--texto);color:var(--tinta);-webkit-font-smoothing:antialiased}
+
+/* ── Lienzo 16:9 escalado ───────────────────────── */
+#escenario{position:fixed;inset:0}
+#lienzo{width:1600px;height:900px;position:absolute;left:50%;top:50%;transform-origin:center center;background:var(--papel);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.slide{position:absolute;inset:0;padding:78px 96px 110px;display:none;flex-direction:column;background:var(--papel)}
+.slide.activa{display:flex}
+.slide.oscura{background:var(--tinta);color:#E8EDF5}
+
+/* ── Cabecera de capítulo ───────────────────────── */
+.ceja{font-family:var(--mono);font-size:17px;letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-2);display:flex;gap:14px;align-items:center;margin-bottom:18px}
+.ceja b{color:var(--tinta);font-weight:700}
+.oscura .ceja,.oscura .ceja b{color:#9FB0CC}
+.ceja .chip{background:var(--tinta);color:var(--papel);padding:4px 10px;border-radius:6px;letter-spacing:.04em}
+.oscura .ceja .chip{background:var(--dia);color:var(--tinta)}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;line-height:1.02}
+h2{font-size:64px;font-weight:800;margin-bottom:26px;max-width:1300px}
+h3{font-size:30px;font-weight:700;margin-bottom:10px}
+p,li{font-size:26px;line-height:1.38}
+.sub{font-size:28px;color:var(--tinta-2);max-width:1150px;margin-bottom:34px}
+.oscura .sub{color:#B5C2D8}
+strong{font-weight:700}
+.mono{font-family:var(--mono)}
+
+/* ── Rejillas ───────────────────────────────────── */
+.cols{display:grid;gap:44px;flex:1;min-height:0}
+.c2{grid-template-columns:1fr 1fr}
+.c2a{grid-template-columns:1fr 1.25fr}
+.c2b{grid-template-columns:1.25fr 1fr}
+.c3{grid-template-columns:repeat(3,1fr)}
+.c4{grid-template-columns:repeat(4,1fr)}
+.pila>*+*{margin-top:22px}
+.compacta>*+*{margin-top:12px}
+.compacta .tarjeta{padding:16px 24px}
+.compacta .tarjeta p{font-size:20px}
+.compacta>p{font-size:22px}
+
+.tarjeta{background:var(--blanco);border:1px solid var(--linea);border-radius:16px;padding:28px 30px}
+.tarjeta p{font-size:23px;color:var(--tinta-2)}
+.tarjeta h3{font-size:27px}
+.oscura .tarjeta{background:#17264A;border-color:#2A3B63}
+.oscura .tarjeta p{color:#B5C2D8}
+
+ul.lista{list-style:none}
+ul.lista li{padding-left:34px;position:relative;margin-bottom:14px}
+ul.lista li::before{content:"";position:absolute;left:4px;top:15px;width:14px;height:4px;background:var(--dia);border-radius:2px}
+
+/* ── Capturas de pantalla ───────────────────────── */
+.captura{background:var(--blanco);border:1px solid var(--linea);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:0;box-shadow:0 18px 40px rgba(15,27,51,.12)}
+.captura .barra{height:34px;background:#E3E8F0;display:flex;align-items:center;gap:7px;padding:0 14px;flex:none;font-family:var(--mono);font-size:13px;color:var(--tinta-2)}
+.captura .barra i{width:11px;height:11px;border-radius:50%;background:#C3CBD8;display:block}
+.captura .barra span{margin-left:10px}
+.captura .vista{overflow-x:hidden;overflow-y:auto;flex:1;min-height:0;cursor:zoom-in}
+.captura img{width:100%;display:block}
+.captura .pie{font-size:17px;color:var(--tinta-2);padding:8px 14px;border-top:1px solid var(--linea);background:#F7F9FB;flex:none}
+
+/* ── Regla de 24 horas (firma visual) ───────────── */
+.regla{position:relative;height:46px;border-radius:10px;background:#E4E9F1;overflow:hidden}
+.regla .noct{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,#C6CFE0 0 6px,#D3DBE8 6px 12px)}
+.regla .turno{position:absolute;top:8px;bottom:8px;border-radius:6px}
+.regla .comida{position:absolute;top:8px;bottom:8px;background:var(--tinta);opacity:.85}
+#reglas-turnos>*+*{margin-top:12px}
+#reglas-turnos .tarjeta{padding:14px 22px}
+#reglas-turnos .regla{height:34px}
+#reglas-turnos .regla .turno,#reglas-turnos .regla .comida{top:6px;bottom:6px}
+.escala{display:flex;justify-content:space-between;font-family:var(--mono);font-size:14px;color:var(--tinta-2);margin-top:6px}
+
+/* ── Portada ────────────────────────────────────── */
+.portada{justify-content:center}
+.portada h1{font-size:118px;font-weight:800;line-height:.92;letter-spacing:-.035em;max-width:1250px}
+.portada h1 em{font-style:normal;color:var(--dia)}
+.portada .sub{margin-top:30px;font-size:31px}
+.reloj{margin-top:58px;width:1100px}
+.reloj .regla{height:64px;background:#17264A}
+.reloj .regla .noct{background:repeating-linear-gradient(135deg,#22345E 0 7px,#1B2B50 7px 14px)}
+.reloj .escala{color:#7F90AE}
+.portada .firma{position:absolute;right:96px;bottom:110px;text-align:right;font-family:var(--mono);font-size:17px;color:#7F90AE;line-height:1.6}
+
+/* ── Divisores de capítulo ──────────────────────── */
+.capitulo{justify-content:flex-end}
+.capitulo .num{font-family:var(--display);font-weight:800;font-size:300px;line-height:.8;color:var(--dia);letter-spacing:-.05em}
+.capitulo h2{font-size:96px;margin:18px 0 14px}
+.pasos-app{display:flex;gap:0;margin-top:40px;font-family:var(--mono);font-size:20px}
+.pasos-app span{padding:12px 22px;border:1px solid #2A3B63;color:#7F90AE}
+.pasos-app span:first-child{border-radius:10px 0 0 10px}
+.pasos-app span:last-child{border-radius:0 10px 10px 0}
+.pasos-app span.on{background:var(--dia);color:var(--tinta);border-color:var(--dia);font-weight:700}
+
+/* ── Tabla ──────────────────────────────────────── */
+table{width:100%;border-collapse:collapse;font-size:22px;align-self:start}
+th{font-family:var(--mono);font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--tinta-2);text-align:left;padding:10px 14px;border-bottom:2px solid var(--tinta)}
+td{padding:11px 14px;border-bottom:1px solid var(--linea);vertical-align:middle}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+tr.total td{border-top:2px solid var(--tinta);border-bottom:none;font-weight:700;font-size:26px}
+.punto{display:inline-block;width:16px;height:16px;border-radius:4px;margin-right:12px;vertical-align:-2px}
+.codigo{font-family:var(--mono);font-size:18px;background:#E3E8F0;border-radius:6px;padding:2px 8px}
+
+/* ── Botones ────────────────────────────────────── */
+.btn{font-family:var(--texto);font-size:20px;font-weight:700;padding:10px 20px;border-radius:10px;border:2px solid var(--tinta);background:transparent;color:var(--tinta);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;transition:transform .15s,background .2s,color .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn.on,.btn.primario{background:var(--tinta);color:var(--papel)}
+.btn-sm{font-size:17px;padding:8px 14px}
+.btn:focus-visible{outline:4px solid var(--dia);outline-offset:2px}
+.btn[disabled]{opacity:.35;cursor:default;transform:none}
+
+/* ── Réplica del sistema: paleta real ───────────── */
+.app{--s-azul:#2563eb;--s-ord:#059669;--s-noc:#7c3aed;--s-fest:#dc2626;--s-nfest:#be185d;--s-eord:#ea580c;--s-enoc:#9333ea;--s-efest:#dc2626;--s-enfest:#be185d;font-family:"IBM Plex Sans","Source Sans 3",system-ui,sans-serif}
+
+/* Ficha del empleado */
+.ficha{display:flex;gap:0;background:#fff;border:1px solid var(--linea);border-radius:14px;overflow:hidden;margin:-6px 0 22px;width:max-content}
+.ficha div{padding:12px 24px;border-right:1px solid var(--linea)}
+.ficha div:last-child{border-right:none}
+.ficha small{display:block;font-family:var(--mono);font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--tinta-2)}
+.ficha b{font-size:21px}
+
+/* Semanas como en "Programación de turnos" */
+.semanas-app{display:grid;gap:18px}
+.semana-app{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:16px 18px 18px}
+.semana-app h4{font-family:"IBM Plex Sans",var(--texto);font-size:20px;font-weight:700;margin-bottom:12px;color:#0f172a}
+.dias-app{display:grid;grid-template-columns:repeat(7,1fr);gap:12px}
+.dia-app{position:relative;border-radius:10px;padding:12px 10px 10px;text-align:center;border:1px solid rgba(15,23,42,.08)}
+.dia-app .nom{font-weight:700;font-size:17px}
+.dia-app .fec{font-size:14px;opacity:.85;margin-bottom:8px}
+.dia-app .sel{display:flex;align-items:center;justify-content:space-between;text-align:left;border:1px solid rgba(255,255,255,.55);border-radius:8px;padding:6px 10px;font-size:15px;font-weight:700;line-height:1.15;background:rgba(255,255,255,.12)}
+.dia-app .sel small{display:block;font-weight:500;font-size:13px;opacity:.9}
+.dia-app .sel::after{content:"▾";font-size:13px;margin-left:6px}
+.dia-app .tag{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#fff;color:#dc2626;border:1px solid #fecaca;font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px}
+.dia-app.festivo{outline:2px dashed #dc2626;outline-offset:2px}
+.dia-app.t-D{background:#FDE68A;color:#422006}.dia-app.t-D .sel{border-color:rgba(66,32,6,.25)}
+.dia-app.t-N{background:#3B82F6;color:#fff}
+.dia-app.t-C{background:#BBF7D0;color:#14532d}.dia-app.t-C .sel{border-color:rgba(20,83,45,.25)}
+.slide.activa .dia-app{animation:caeDia .55s cubic-bezier(.2,.8,.2,1.2) both;animation-delay:calc(var(--d) * 60ms + .35s)}
+@keyframes caeDia{from{opacity:0;transform:translateY(-22px) rotateX(35deg)}to{opacity:1;transform:none}}
+
+/* ── Demo en vivo ───────────────────────────────── */
+.slide-vivo{padding:48px 70px 100px}
+.vivo-cabeza{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+.vivo{display:grid;grid-template-columns:1fr 290px;gap:22px;flex:1;min-height:0}
+.vivo-marco{border-radius:14px;overflow:hidden;border:1px solid var(--linea);box-shadow:0 24px 60px rgba(15,27,51,.22);background:#e8edf3;position:relative}
+.vivo-marco::before{content:"Cargando el sistema…";position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);color:var(--tinta-2);font-size:18px}
+.vivo-marco iframe{position:relative;width:100%;height:100%;border:0;display:block;background:transparent}
+.vivo-pasos{list-style:none;counter-reset:p;display:flex;flex-direction:column;gap:12px}
+.vivo-pasos li{counter-increment:p;background:#fff;border:1px solid var(--linea);border-radius:12px;padding:14px 16px 14px 56px;position:relative;font-size:17px;line-height:1.3;color:var(--tinta-2)}
+.vivo-pasos li::before{content:counter(p);position:absolute;left:14px;top:14px;width:30px;height:30px;border-radius:50%;background:var(--tinta);color:var(--dia);font-family:var(--mono);font-weight:700;font-size:16px;display:grid;place-items:center}
+.vivo-pasos b{display:block;color:var(--tinta);font-size:18px;margin-bottom:3px}
+
+/* ── Guía de lectura de resultados ──────────────── */
+.slide-guia{padding:52px 70px 100px}
+.guia-cabeza{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.guia-ctrl{display:flex;align-items:center;gap:10px}
+.guia-num{font-family:var(--mono);font-size:16px;color:var(--tinta-2);margin-right:6px}
+.guia{display:grid;grid-template-columns:1fr 400px;gap:26px;flex:1;min-height:0}
+.guia-tabla{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:16px 18px;box-shadow:0 18px 40px rgba(15,27,51,.10)}
+.guia-tabla h4{font-family:"IBM Plex Sans",var(--texto);font-size:21px;font-weight:700;color:var(--s-azul);margin-bottom:10px}
+.tope-app{background:#fef3c7;border-left:4px solid #d97706;color:#d97706;font-weight:700;font-size:16px;padding:8px 14px;border-radius:8px;margin-bottom:10px}
+.tope-app span{color:#7c2d12;font-weight:500;margin-left:10px;font-size:14px}
+table.t-app{width:100%;border-collapse:collapse;table-layout:fixed;font-size:16px;border-radius:10px;overflow:hidden}
+.t-app th{background:linear-gradient(135deg,#0a48a7,#2c5392);color:#fff;font-family:"IBM Plex Sans",var(--texto);font-size:12.5px;font-weight:600;text-transform:none;letter-spacing:0;text-align:center;padding:8px 4px;line-height:1.15;border:none}
+.t-app th.c-ord{background:var(--s-ord)}.t-app th.c-noc{background:var(--s-noc)}.t-app th.c-fest{background:var(--s-fest)}.t-app th.c-nfest{background:var(--s-nfest)}
+.t-app th.c-eord{background:var(--s-eord)}.t-app th.c-enoc{background:var(--s-enoc)}.t-app th.c-efest{background:var(--s-efest)}.t-app th.c-enfest{background:var(--s-enfest)}
+.t-app th:first-child{width:96px}.t-app th:nth-child(2){width:132px}.t-app th:last-child{width:70px}
+.t-app td{text-align:center;padding:12px 4px;border-bottom:1px solid #e2e8f0;font-family:"IBM Plex Sans",var(--texto);font-weight:600;transition:opacity .35s,background .35s}
+.t-app td:first-child{text-align:center;font-size:15px;line-height:1.2}
+.t-app td:first-child small{display:block;font-weight:400;font-size:12px;color:#64748b}
+.t-app td.c-ord{color:var(--s-ord)}.t-app td.c-noc{color:var(--s-noc)}.t-app td.c-fest{color:var(--s-fest)}.t-app td.c-nfest{color:var(--s-nfest)}
+.t-app td.c-eord{color:var(--s-eord)}.t-app td.c-enoc{color:var(--s-enoc)}.t-app td.c-efest{color:var(--s-efest)}.t-app td.c-enfest{color:var(--s-enfest)}
+.t-app td.pos{background:#f0f9ff;font-weight:700;font-size:17px}
+.t-app td.cero{color:#cbd5e1;font-weight:500}
+.t-app tbody tr:nth-child(even){background:#f9fafb}
+.t-app tr.fest{background:linear-gradient(135deg,#fef2f2,#fee2e2)!important}
+.t-app tfoot td{background:linear-gradient(135deg,#f0f9ff,#e0f2fe);border-top:2px solid var(--s-azul);font-weight:700;font-size:15px}
+.badge-app{display:inline-flex;flex-direction:column;align-items:center;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:700;line-height:1.1}
+.badge-app small{font-size:11px;font-weight:500;opacity:.9}
+.badge-app.t-D{background:#FDE68A;color:#422006;border:1px solid #f5c84c}
+.badge-app.t-N{background:#3B82F6;color:#fff}
+.badge-app.t-C{background:#BBF7D0;color:#14532d;border:1px solid #86efac}
+/* foco del paso */
+.guia-tabla.enfocando tbody tr,.guia-tabla.enfocando tfoot tr{opacity:.28}
+.guia-tabla.enfocando tr.foco{opacity:1;box-shadow:inset 4px 0 0 var(--dia);background:#fffbea!important}
+.t-app td.brilla{animation:brilla 1.2s ease-in-out 2;position:relative}
+@keyframes brilla{0%,100%{box-shadow:inset 0 0 0 0 rgba(242,182,50,0)}50%{box-shadow:inset 0 0 0 3px rgba(242,182,50,.95)}}
+.guia-lado{display:flex;flex-direction:column;gap:16px;min-height:0}
+.guia-paso{background:var(--tinta);color:#E8EDF5;border-radius:16px;padding:22px 24px;min-height:220px}
+.guia-paso .etq{font-family:var(--mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dia);margin-bottom:8px}
+.guia-paso h3{font-size:27px;color:#fff;margin-bottom:10px}
+.guia-paso p{font-size:19px;line-height:1.38;color:#C8D3E6}
+.guia-paso p b{color:#fff}
+.guia-paso.cambia{animation:cambiaPaso .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes cambiaPaso{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.guia-linea{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px 16px 10px;display:none}
+.guia-linea.ver{display:block}
+.guia-linea .tit{font-family:var(--mono);font-size:13px;color:var(--tinta-2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.linea-caja{position:relative;margin-top:34px}
+.linea-turno{display:flex;height:34px;border-radius:7px;overflow:hidden}
+.linea-tope{position:absolute;top:-22px;bottom:-4px;width:3px;margin-left:-1px;background:var(--festivo);border-radius:2px;animation:entra .5s .6s both}
+.linea-tope b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--mono);font-size:12px;color:var(--festivo);margin-bottom:-2px}
+.linea-turno span{display:grid;place-items:center;color:#fff;font-family:var(--mono);font-size:12px;font-weight:700;transform-origin:left;animation:crece .5s cubic-bezier(.2,.7,.2,1) both;white-space:nowrap;overflow:hidden}
+@keyframes crece{from{transform:scaleX(0)}to{transform:none}}
+.linea-horas{display:flex;font-family:var(--mono);font-size:11.5px;color:var(--tinta-2);margin-top:5px}
+.linea-horas span{white-space:nowrap;overflow:visible}
+.linea-ley{font-size:14px;color:var(--tinta-2);margin-top:6px;line-height:1.35}
+.guia-tope{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px 16px;margin-top:auto}
+.guia-tope-cab{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;color:var(--tinta-2);margin-bottom:8px}
+.guia-tope-cab b{font-size:19px;color:var(--tinta)}
+.tanque{position:relative;height:30px;background:#EEF1F5;border-radius:8px;overflow:hidden}
+.tanque .lleno{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--noche);transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.tanque .extra{position:absolute;top:0;bottom:0;width:0;background:repeating-linear-gradient(135deg,#ea580c 0 9px,#f97316 9px 18px);transition:width .9s cubic-bezier(.2,.7,.2,1) .5s}
+.tanque .marca42{position:absolute;top:0;bottom:0;width:3px;background:var(--festivo)}
+
+/* ── Contadores ─────────────────────────────────── */
+[data-contar]{font-variant-numeric:tabular-nums}
+
+/* ── Notas y navegación ─────────────────────────── */
+.notas{display:none}
+#progreso{position:absolute;left:96px;right:96px;bottom:44px;height:6px;background:rgba(15,27,51,.12);border-radius:3px;overflow:hidden}
+#progreso i{display:block;height:100%;background:var(--dia);transition:width .4s}
+#pie{position:absolute;left:96px;right:96px;bottom:62px;display:flex;justify-content:space-between;font-family:var(--mono);font-size:15px;color:var(--tinta-2)}
+.lienzo-oscuro #pie{color:#7F90AE}
+.lienzo-oscuro #progreso{background:rgba(255,255,255,.12)}
+
+#panel-notas{position:fixed;left:0;right:0;bottom:0;max-height:38vh;overflow:auto;background:#111C33;color:#E8EDF5;border-top:3px solid var(--dia);padding:18px 28px 22px;font-size:19px;line-height:1.5;transform:translateY(100%);transition:transform .3s;z-index:20}
+#panel-notas.abierto{transform:none}
+#panel-notas h4{font-family:var(--mono);font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--dia);margin-bottom:8px}
+#panel-notas ul{padding-left:22px}
+#panel-notas li{font-size:19px;margin-bottom:6px}
+
+#ayuda{position:fixed;top:14px;right:16px;z-index:21;font-family:var(--mono);font-size:13px;color:#7F90AE;background:rgba(17,28,51,.85);padding:8px 12px;border-radius:8px;transition:opacity .5s}
+#ayuda kbd{background:#24365F;color:#fff;border-radius:4px;padding:1px 6px;margin:0 2px}
+
+#indice{position:fixed;inset:0;background:rgba(11,20,38,.96);z-index:30;display:none;overflow:auto;padding:40px 60px}
+#indice.abierto{display:block}
+#indice h4{font-family:var(--display);color:#fff;font-size:34px;margin-bottom:20px}
+#indice ol{columns:2;column-gap:60px;list-style:none}
+#indice li{break-inside:avoid}
+#indice button{width:100%;text-align:left;background:none;border:none;color:#C8D3E6;font-family:var(--texto);font-size:21px;padding:9px 12px;border-radius:8px;cursor:pointer;display:flex;gap:16px}
+#indice button:hover,#indice button:focus-visible{background:#1C2C52;color:#fff;outline:none}
+#indice button span{font-family:var(--mono);color:var(--dia);min-width:34px}
+
+#lupa{position:fixed;inset:0;background:rgba(11,20,38,.94);z-index:40;display:none;overflow:auto;cursor:zoom-out;padding:30px}
+#lupa.abierta{display:block}
+#lupa img{display:block;margin:0 auto;max-width:min(1280px,96vw);border-radius:10px}
+
+.flechas{position:fixed;top:50%;right:14px;transform:translateY(-50%);z-index:19;display:flex;flex-direction:column;gap:8px;opacity:0;transition:opacity .4s}
+.flechas:focus-within{opacity:1!important}
+.flechas button{width:46px;height:46px;border-radius:50%;border:none;background:rgba(17,28,51,.8);color:#fff;font-size:22px;cursor:pointer}
+.flechas button:focus-visible{outline:3px solid var(--dia)}
+
+/* ── Animaciones ────────────────────────────────── */
+.slide.activa{z-index:2}
+/* La diapositiva nueva aparece ENCIMA de la anterior, que se queda quieta y visible debajo:
+   nunca hay un cuadro vacío entre las dos. Solo se anima la opacidad (lo más liviano). */
+.slide.saliendo{display:flex;z-index:1;pointer-events:none}
+#lienzo.adelante .slide.activa,#lienzo.atras .slide.activa{animation:funde .28s ease-out both;will-change:opacity}
+@keyframes funde{from{opacity:0}to{opacity:1}}
+.slide.activa [data-a]{animation:entra .45s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i) * 50ms + .1s)}
+.slide.activa tr[data-a]{animation-name:entraFila}
+@keyframes entra{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes entraFila{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+.slide.activa .captura .vista img{animation:acerca 1.2s cubic-bezier(.2,.7,.2,1) both}
+@keyframes acerca{from{transform:scale(1.06)}to{transform:none}}
+.slide.activa.capitulo .num{animation:numIn 1s cubic-bezier(.2,.8,.2,1.15) both}
+@keyframes numIn{from{opacity:0;transform:translateY(90px) scale(.5) rotate(-10deg)}to{opacity:1;transform:none}}
+.slide.activa.capitulo h2{animation:entra .7s cubic-bezier(.2,.7,.2,1) .35s both}
+.slide.activa .regla .turno,.slide.activa .regla .comida{animation:crece .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:.4s;transform-origin:left}
+.slide.activa.portada h1{animation:titulo 1s cubic-bezier(.2,.7,.2,1) both}
+@keyframes titulo{from{opacity:0;transform:translateY(40px);letter-spacing:.02em}to{opacity:1;transform:none}}
+.reloj .regla{position:relative}
+.aguja{position:absolute;left:0;top:-10px;bottom:-10px;width:3px;border-radius:2px;background:#fff;box-shadow:0 0 14px #fff;animation:aguja 14s linear infinite}
+.aguja::after{content:attr(data-h);position:absolute;top:-26px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:13px;color:#fff;white-space:nowrap}
+.reloj .regla .pista-aguja{position:absolute;inset:0;animation:aguja 14s linear infinite;pointer-events:none}
+@keyframes aguja{from{transform:translateX(0)}to{transform:translateX(100%)}}
+.tarjeta{transition:transform .25s,box-shadow .25s}
+.tarjeta:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(15,27,51,.13)}
+.slide.activa .lista li::before{animation:raya .5s ease both;animation-delay:inherit}
+@keyframes raya{from{width:0}to{width:14px}}
+/* Modo ligero (tecla L): para equipos lentos. Solo queda el fundido corto entre diapositivas. */
+body.ligero #lienzo *,body.ligero #lienzo *::before{animation:none!important;transition:none!important}
+body.ligero #lienzo.adelante .slide.activa,body.ligero #lienzo.atras .slide.activa{animation:funde .18s ease-out both!important}
+body.ligero #lienzo{box-shadow:none}
+#aviso{position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:50;background:rgba(15,27,51,.92);color:#fff;font:600 15px/1.3 var(--texto);padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none}
+#aviso.ver{opacity:1}
+@media (prefers-reduced-motion:reduce){
+  .slide.activa,.slide.activa [data-a],.slide.saliendo,.slide.activa .captura .vista img,.slide.activa.capitulo .num,.slide.activa.capitulo h2,.slide.activa .regla .turno,.slide.activa .regla .comida,.slide.activa.portada h1,.aguja,.pista-aguja,.dia-app,.linea-turno span,.guia-paso.cambia{animation:none!important}
+  .tanque .lleno,.tanque .extra{transition:none}
+}
+
+/* ── Impresión: una diapositiva por página + notas ─ */
+@media print{
+  @page{size:1600px 1150px;margin:0}
+  html,body{overflow:visible;background:#fff;height:auto}
+  #escenario{position:static;display:block}
+  #lienzo{transform:none!important;position:static;width:1600px;height:auto;box-shadow:none;overflow:visible;background:none}
+  .slide{display:flex!important;position:relative;height:900px;page-break-after:always;break-after:page;background:var(--papel)}
+  .slide.oscura{background:var(--tinta)}
+  .slide .notas{display:block;position:absolute;left:0;right:0;top:900px;height:250px;background:#fff;color:#0F1B33;padding:18px 96px;font-size:18px;border-top:2px solid #0F1B33}
+  .slide .notas li{font-size:18px}
+  #progreso,#pie,#ayuda,.flechas,#panel-notas{display:none}
+  .cinta .seg{transform:none}.dnota{opacity:1}.cinta .tope{opacity:1}
+}
+</style>
+</head>
+<body>
+<div id="escenario"><div id="lienzo">
+
+<!-- ═════════════ 1 · PORTADA ═════════════ -->
+<section class="slide oscura portada" data-cap="Inicio">
+  <div class="ceja"><span class="chip">Nómina Medellín</span> Presentación del aplicativo</div>
+  <h1>Turnos y horas extras, <em>calculados minuto a minuto.</em></h1>
+  <p class="sub">Sistema de Control de Turnos y Horas Extras · Versión 12</p>
+  <div class="reloj">
+    <div class="regla" id="reloj-portada"></div>
+    <div class="escala"><span>12 a. m.</span><span>6 a. m.</span><span>12 m.</span><span>6 p. m.</span><span>12 a. m.</span></div>
+  </div>
+  <div class="firma">[Su nombre] · [Cargo]<br>[Área / Sede] · [Fecha]</div>
+  <aside class="notas"><ul>
+    <li>Saludo y agradecimiento por el espacio.</li>
+    <li>Propósito: mostrar cómo funciona el sistema, cómo calcula y qué le entrega a nómina, y recoger sus observaciones.</li>
+    <li>La barra de abajo es la "regla de 24 horas" que usa el propio sistema: amarillo es el turno Día, azul el turno Noche, la franja rayada es el horario nocturno.</li>
+    <li>Duración estimada: 40 a 45 minutos, con demostración en vivo al final.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 2 · EL PROBLEMA ═════════════ -->
+<section class="slide" data-cap="Contexto">
+  <div class="ceja"><b>Contexto</b> · Por qué existe</div>
+  <h2>Liquidar turnos a mano tiene cuatro puntos donde se equivoca uno.</h2>
+  <div class="cols c4" style="flex:none;margin-top:20px">
+    <div class="tarjeta entra"><h3>La medianoche</h3><p>Un turno de 7 p. m. a 7 a. m. mezcla horas nocturnas y diurnas, y a veces de dos días distintos.</p></div>
+    <div class="tarjeta entra"><h3>Domingos y festivos</h3><p>Cambian el recargo, y si la semana tiene día libre, el festivo ni siquiera cuenta para las 42 horas.</p></div>
+    <div class="tarjeta entra"><h3>El momento exacto</h3><p>La hora 43 de la semana es extra. Saber si cayó de día, de noche o en festivo exige seguir la semana hora por hora.</p></div>
+    <div class="tarjeta entra"><h3>Las novedades</h3><p>Incapacidad, vacaciones, permisos y ausencias cuentan distinto para la jornada y para las extras.</p></div>
+  </div>
+  <p class="sub" style="margin-top:44px">El sistema resuelve esto con una sola regla: <strong style="color:var(--tinta)">recorre cada minuto trabajado en el orden en que ocurrió</strong> y lo clasifica.</p>
+  <aside class="notas"><ul>
+    <li>Pregunta para abrir: "¿Cuánto les toma hoy revisar las horas extras de un período?"</li>
+    <li>Los errores típicos: turnos que cruzan medianoche, festivos entre semana, el momento exacto en que se pasa de 42 horas.</li>
+    <li>El sistema no reemplaza el criterio de nómina: aplica las mismas reglas siempre igual y deja todo trazable en el Excel.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 3 · QUÉ HACE ═════════════ -->
+<section class="slide" data-cap="Contexto">
+  <div class="ceja"><b>Contexto</b> · El recorrido completo</div>
+  <h2>De la programación al Excel de nómina, en un solo lugar.</h2>
+  <div class="cols c2a">
+    <div class="pila">
+      <div class="tarjeta entra"><h3>Usted indica</h3><p>El período, los empleados y el turno o la novedad de cada día.</p></div>
+      <div class="tarjeta entra"><h3>El sistema calcula</h3><p>Horas ordinarias, nocturnas, festivas y extras de cada semana, y su valor en pesos.</p></div>
+      <div class="tarjeta entra"><h3>Usted descarga</h3><p>Un Excel con el informe para nómina, con los códigos de cada concepto, las novedades y las reglas aplicadas.</p></div>
+    </div>
+    <div class="tarjeta entra" style="display:flex;flex-direction:column;justify-content:center">
+      <h3 style="margin-bottom:22px">Lo que trae la versión 12</h3>
+      <ul class="lista">
+        <li>Empleados guardados y carga masiva desde Excel</li>
+        <li>Copia de turnos entre empleados</li>
+        <li>Cierre de períodos con historial</li>
+        <li>Resumen en pesos y comparación con el período anterior</li>
+        <li>Porcentajes por fecha (Ley 2466 de 2025 ya programada)</li>
+        <li>Respaldo y restauración de todos los datos</li>
+        <li>Acceso por link web o desde archivo, sin internet</li>
+        <li>Horario nocturno protegido: si queda mal, se corrige solo</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Resumir el flujo: entra programación, sale el Excel listo para cargar.</li>
+    <li>Mencionar que es la versión 12: el sistema ha pasado por auditoría del motor de cálculo y pruebas automáticas.</li>
+    <li>No profundizar todavía: cada punto se ve en detalle más adelante.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 4 · ACCESO ═════════════ -->
+<section class="slide" data-cap="Contexto">
+  <div class="ceja"><b>Contexto</b> · Cómo se abre</div>
+  <h2>Dos formas de abrirlo. Los datos se quedan en su equipo.</h2>
+  <div class="cols c3" style="flex:none">
+    <div class="tarjeta entra"><h3>Link web</h3><p class="mono" style="font-size:21px;color:var(--noche);margin:6px 0 10px">turnos-claret.vercel.app</p><p>Se abre desde cualquier computador. Las actualizaciones llegan solas.</p></div>
+    <div class="tarjeta entra"><h3>Archivo (ZIP)</h3><p>Doble clic en <strong>ABRIR SISTEMA DE TURNOS</strong>. Funciona sin internet, también para descargar el Excel.</p></div>
+    <div class="tarjeta entra"><h3>Navegador</h3><p>Chrome o Edge. No hay que instalar nada.</p></div>
+  </div>
+  <div class="tarjeta entra" style="margin-top:30px;border-left:8px solid var(--dia)">
+    <h3>Dónde quedan los datos</h3>
+    <p>Lo que se guarda queda <strong style="color:var(--tinta)">en el navegador de cada computador</strong>: no viaja a ningún servidor y no se comparte entre usuarios. Por eso el sistema pide descargar un <strong style="color:var(--tinta)">respaldo</strong> cada semana, y con ese archivo se recupera todo en otro equipo.</p>
+  </div>
+  <aside class="notas"><ul>
+    <li>Esta es la pregunta que más hace nómina: ¿dónde quedan los datos? Respuesta: en el navegador de cada persona.</li>
+    <li>El link es público, pero no expone datos: cada quien ve solo lo que guardó en su equipo.</li>
+    <li>La configuración (porcentajes, salario mínimo, conceptos) está protegida con contraseña.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 5 · CAP 1 ═════════════ -->
+<section class="slide oscura capitulo" data-cap="Paso 1 · Configuración">
+  <div class="num">1</div>
+  <h2>Configuración</h2>
+  <p class="sub">Período, turnos, alimentación y empleados. Se hace una vez y se reutiliza.</p>
+  <div class="pasos-app"><span class="on">1 Configuración</span><span>2 Programación</span><span>3 Resultados</span></div>
+  <aside class="notas"><ul>
+    <li>El sistema siempre muestra estos tres pasos arriba de la pantalla. La presentación sigue el mismo orden.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 6 · PERÍODO ═════════════ -->
+<section class="slide" data-cap="Paso 1 · Configuración">
+  <div class="ceja"><b>Paso 1</b> · Período</div>
+  <h2>Se elige el período en un calendario.</h2>
+  <div class="cols c2b">
+    <div class="captura entra"><div class="barra"><i></i><i></i><i></i><span>Calendario del período</span></div><div class="vista"><img src="img/10-calendario.png" alt="Calendario para elegir las fechas del período"></div><div class="pie">Clic en la imagen para ampliarla</div></div>
+    <div class="pila entra">
+      <p>Primer día y último día, o un atajo: <strong>Mes completo</strong>, <strong>1 al 15</strong> o <strong>16 a fin de mes</strong>.</p>
+      <p>Domingos en rojo y festivos con punto rojo. Los festivos de Colombia los calcula el propio sistema, año por año.</p>
+      <div class="tarjeta" style="border-left:8px solid var(--noche)"><h3>Semanas de domingo a sábado</h3><p>Si el período empieza un miércoles, la semana se ve completa: los días anteriores sirven para saber cuándo empiezan las extras, pero no se pagan dos veces.</p></div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Mostrar el resumen que aparece bajo el título: días, semanas de cálculo y festivos entre semana.</li>
+    <li>Recalcar la semana domingo a sábado: es la base del tope de 42 horas.</li>
+    <li>Los festivos incluyen los trasladables (Ley Emiliani) y los que dependen de Semana Santa.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 7 · TURNOS + REGLA ═════════════ -->
+<section class="slide" data-cap="Paso 1 · Configuración">
+  <div class="ceja"><b>Paso 1</b> · Turnos</div>
+  <h2>Cada turno muestra cuánto tiene de día y cuánto de noche.</h2>
+  <div class="cols c2a">
+    <div class="pila entra" id="reglas-turnos"></div>
+    <div class="captura entra"><div class="barra"><i></i><i></i><i></i><span>Nuevo turno</span></div><div class="vista"><img src="img/02-nuevo-turno.png" alt="Ventana para crear un turno nuevo"></div><div class="pie">Nombre, código, horario, color y si descuenta alimentación</div></div>
+  </div>
+  <div class="leyenda" style="margin-top:12px"><span><i class="punto rayado"></i>Horario nocturno 7:00 p. m. – 6:00 a. m.</span><span><i class="punto" style="background:var(--tinta)"></i>Pausa de alimentación (30 min, al inicio)</span></div>
+  <aside class="notas"><ul>
+    <li>Tres turnos base: Día (7 a. m. – 7 p. m.), Noche (7 p. m. – 7 a. m.) y 24 Horas.</li>
+    <li>Con 30 minutos de alimentación, el turno Día queda en 11,5 h efectivas, todas diurnas.</li>
+    <li>El turno Noche: 10,5 h nocturnas y 1 h diurna (de 6 a 7 a. m.). Eso lo hace solo el sistema.</li>
+    <li>Se pueden crear turnos propios (por ejemplo, Tarde). Si inicio y fin son iguales, es de 24 horas. Si termina al día siguiente, se escribe tal cual.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 8 · ALIMENTACIÓN ═════════════ -->
+<section class="slide" data-cap="Paso 1 · Configuración">
+  <div class="ceja"><b>Paso 1</b> · Alimentación</div>
+  <h2>El tiempo de comida se descuenta al inicio del turno.</h2>
+  <div class="cols c3" style="flex:none">
+    <div class="tarjeta entra"><h3>Sin descuento</h3><p>El turno vale todas sus horas.</p></div>
+    <div class="tarjeta entra"><h3>Tiempo fijo</h3><p>30 minutos o 1 hora.</p></div>
+    <div class="tarjeta entra"><h3>Horario</h3><p>Un rango exacto, por ejemplo de 12:00 a 1:00.</p></div>
+  </div>
+  <div class="cols c2" style="margin-top:34px;flex:none">
+    <div class="tarjeta entra"><h3>Así queda el turno Día</h3>
+      <div class="regla" id="regla-alim" style="margin-top:14px"></div>
+      <div class="escala"><span>12 a. m.</span><span>6 a. m.</span><span>12 m.</span><span>6 p. m.</span><span>12 a. m.</span></div>
+      <p style="margin-top:14px"><strong style="color:var(--tinta);font-size:30px" class="mono">11,5 h</strong> de 12 h programadas</p>
+    </div>
+    <div class="tarjeta entra"><h3>Turno de 24 horas</h3><p>Descuenta <strong style="color:var(--tinta)">dos</strong> pausas. Con 30 minutos cada una, queda en 23 h efectivas.</p><p style="margin-top:14px">Al cambiar la opción, la lista de turnos se actualiza al momento y muestra las horas efectivas.</p></div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Pregunta para nómina: ¿la política de la empresa es 30 minutos, 1 hora o un horario fijo?</li>
+    <li>El descuento al inicio afecta qué horas son nocturnas: en el turno Noche, la pausa es de 7:00 a 7:30 p. m.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 9 · EMPLEADOS ═════════════ -->
+<section class="slide" data-cap="Paso 1 · Configuración">
+  <div class="ceja"><b>Paso 1</b> · Empleados</div>
+  <h2>Los empleados se cargan una vez, desde Excel.</h2>
+  <div class="cols c2b">
+    <div class="captura entra"><div class="barra"><i></i><i></i><i></i><span>Empleados guardados</span></div><div class="vista"><img src="img/12-empleados.png" alt="Lista de empleados guardados"></div><div class="pie">Nuevo empleado · Cargar desde Excel · Descargar lista actual</div></div>
+    <div class="pila entra">
+      <p><strong>Descargar formato</strong>, llenarlo y cargarlo. Si el documento ya existe, se actualizan sus datos.</p>
+      <table>
+        <tr><th>Documento</th><th>Nombre</th><th class="num">Salario</th></tr>
+        <tr><td class="mono" style="font-size:18px">1012345678</td><td style="font-size:19px">Ana María Pérez</td><td class="num" style="font-size:18px">1750905</td></tr>
+        <tr><td class="mono" style="font-size:18px">0098765432</td><td style="font-size:19px">Luis Carlos Gómez</td><td class="num" style="font-size:18px">2500000</td></tr>
+      </table>
+      <p style="font-size:22px;color:var(--tinta-2)">Al cargar informa cuántos son nuevos, cuántos se actualizaron y qué filas tienen errores. Cada período solo se <strong style="color:var(--tinta)">marcan</strong> los que trabajan.</p>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>El documento solo acepta números; si empieza por 0, el formato lo conserva.</li>
+    <li>Cada empleado tiene su propio salario: la liquidación usa el salario de cada uno, no el mínimo.</li>
+    <li>Pregunta para nómina: ¿pueden entregar una lista base de empleados en este formato?</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 10 · CAP 2 ═════════════ -->
+<section class="slide oscura capitulo" data-cap="Paso 2 · Programación">
+  <div class="num">2</div>
+  <h2>Programación</h2>
+  <p class="sub">Un clic por día: el turno trabajado o la novedad de nómina.</p>
+  <div class="pasos-app"><span>1 Configuración</span><span class="on">2 Programación</span><span>3 Resultados</span></div>
+  <aside class="notas"><ul><li>Aquí es donde se trabaja cada período. Lo demás ya quedó configurado.</li></ul></aside>
+</section>
+
+<!-- ═════════════ 11 · SELECTOR ═════════════ -->
+<section class="slide" data-cap="Paso 2 · Programación">
+  <div class="ceja"><b>Paso 2</b> · Asignar turnos</div>
+  <h2>Turnos y novedades, separados y con color propio.</h2>
+  <div class="cols c2a">
+    <div class="pila entra">
+      <div class="tarjeta"><h3>Turnos</h3><p>Día, Noche, 24 Horas, los creados por usted, <strong style="color:var(--tinta)">Libre (C)</strong> y <strong style="color:var(--tinta)">Turno Manual (M)</strong> para un horario especial de un solo día.</p></div>
+      <div class="tarjeta"><h3>Novedades de nómina</h3>
+        <p style="display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:6px">
+          <span><i class="punto" style="background:#1E88E5"></i>Incapacidad</span>
+          <span><i class="punto" style="background:#2E7D32"></i>Vacaciones</span>
+          <span><i class="punto" style="background:#9CCC65"></i>Permiso remunerado</span>
+          <span><i class="punto" style="background:#E53935"></i>Ausencia</span>
+          <span><i class="punto" style="background:#9E9E9E"></i>Sin contrato</span>
+        </p></div>
+      <p style="font-size:22px;color:var(--tinta-2)">Los festivos llevan la etiqueta <strong style="color:var(--festivo)">Festivo</strong>. El día toma el color de lo asignado.</p>
+    </div>
+    <div class="captura entra"><div class="barra"><i></i><i></i><i></i><span>Selector de turnos</span></div><div class="vista"><img src="img/04-selector-turnos.png" alt="Panel para elegir el turno o la novedad del día"></div><div class="pie">Clic en un día → clic en la tarjeta</div></div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Mostrar que la programación se ve como un calendario semanal por empleado.</li>
+    <li>Los colores de las novedades se pueden cambiar en la configuración y se aplican en todo, también en el Excel.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 12 · COPIAR / GUARDAR ═════════════ -->
+<section class="slide" data-cap="Paso 2 · Programación">
+  <div class="ceja"><b>Paso 2</b> · Ahorrar tiempo y no perder trabajo</div>
+  <h2>Copiar turnos, pre-guardar y recuperar.</h2>
+  <div class="cols c2">
+    <div class="captura entra"><div class="barra"><i></i><i></i><i></i><span>Copiar turnos de…</span></div><div class="vista"><img src="img/14-copiar-turnos.png" alt="Ventana para copiar los turnos de otro empleado"></div><div class="pie">Todo el período o una sola semana</div></div>
+    <div class="pila entra">
+      <div class="tarjeta"><h3>Copiar turnos</h3><p>Si dos personas tienen el mismo cuadro, se copia de una a otra y solo se ajustan las diferencias.</p></div>
+      <div class="tarjeta"><h3>Estado de cada empleado</h3><p><span class="codigo">Sin turnos</span> <span class="codigo">Turnos asignados</span> <span class="codigo">Cambios sin guardar</span> <span class="codigo">Guardado</span></p></div>
+      <div class="tarjeta"><h3>Recuperar</h3><p>Al volver a abrir, el sistema ofrece <strong style="color:var(--tinta)">Continuar programación</strong>. Si se intenta cerrar con cambios sin guardar, el navegador avisa.</p></div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Pre-guardar queda con fecha y hora. Calcular resultados también guarda automáticamente.</li>
+    <li>Editar un empleado (nombre, salario, fechas) no borra sus turnos.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 13 · CAP 3 ═════════════ -->
+<section class="slide oscura capitulo" data-cap="Cómo calcula">
+  <div class="num" style="color:#8BA4D9">=</div>
+  <h2>Cómo calcula</h2>
+  <p class="sub">Las reglas, los valores y un caso real de dos semanas, paso a paso.</p>
+  <aside class="notas"><ul><li>Este es el bloque más importante para nómina. Ir despacio y abrir preguntas.</li></ul></aside>
+</section>
+
+<!-- ═════════════ 14 · REGLAS ═════════════ -->
+<section class="slide" data-cap="Cómo calcula">
+  <div class="ceja"><b>Cómo calcula</b> · Las reglas</div>
+  <h2>Cinco reglas, aplicadas siempre igual.</h2>
+  <div class="cols c2" style="flex:none">
+    <div class="pila">
+      <div class="tarjeta entra"><h3>Tope de 42 horas por semana</h3><p>De domingo a sábado. Las horas se suman en el orden en que ocurren: lo que pase de 42 es extra.</p></div>
+      <div class="tarjeta entra"><h3>Horario nocturno</h3><p>De 7:00 p. m. a 6:00 a. m. (configurable).</p></div>
+      <div class="tarjeta entra"><h3>Valor de la hora</h3><p><span class="mono" style="color:var(--tinta)">salario mensual ÷ 210</span> &nbsp;(42 h ÷ 6 días × 30 días).</p></div>
+    </div>
+    <div class="pila">
+      <div class="tarjeta entra"><h3>Domingos y festivos</h3><p>Llevan recargo festivo. Lo que pase de medianoche hacia un domingo o festivo cuenta como festivo.</p></div>
+      <div class="tarjeta entra" style="border-left:8px solid var(--festivo)"><h3>Festivo entre semana trabajado</h3><p>Si la semana tiene al menos un día <strong style="color:var(--tinta)">libre</strong>, ese festivo solo lleva recargo: no cuenta para las 42 h. Si no hubo día libre, cuenta y puede ser extra festiva.</p></div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>"En el orden en que ocurren" es la clave: la hora 43 puede caer un viernes en la tarde o un sábado de madrugada, y según eso es diurna, nocturna o festiva.</li>
+    <li>El divisor 210 corresponde a la jornada de 42 horas vigente desde el 15 de julio de 2026.</li>
+    <li>Festivo no trabajado: es descanso remunerado, no deja horas faltantes ni baja el tope.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 15 · TABLA DE VALORES ═════════════ -->
+<section class="slide" data-cap="Cómo calcula">
+  <div class="ceja"><b>Cómo calcula</b> · Porcentajes, códigos y valores</div>
+  <h2>Qué paga cada concepto (salario mínimo 2026).</h2>
+  <div class="cols c2b" style="gap:56px">
+    <table class="entra">
+      <tr><th>Concepto</th><th>Código</th><th class="num">%</th><th class="num">Valor hora</th></tr>
+      <tr><td><i class="punto" style="background:var(--c-rn)"></i>Recargo nocturno</td><td><span class="codigo">010</span></td><td class="num">35</td><td class="num">$ 2.918</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-rf)"></i>Recargo festivo diurno</td><td><span class="codigo">011</span></td><td class="num">90</td><td class="num">$ 7.504</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-rfn)"></i>Recargo festivo nocturno</td><td><span class="codigo">012</span></td><td class="num">125</td><td class="num">$ 10.422</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-ed)"></i>Extra diurna</td><td><span class="codigo">045</span></td><td class="num">25</td><td class="num">$ 10.422</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-en)"></i>Extra nocturna</td><td><span class="codigo">046</span></td><td class="num">75</td><td class="num">$ 14.591</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-efd)"></i>Extra festiva diurna</td><td><span class="codigo">047</span></td><td class="num">115</td><td class="num">$ 17.926</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-efn)"></i>Extra festiva nocturna</td><td><span class="codigo">048</span></td><td class="num">165</td><td class="num">$ 22.095</td></tr>
+    </table>
+    <div class="pila entra">
+      <div class="tarjeta"><h3>Hora ordinaria</h3><p class="mono" style="font-size:22px;color:var(--tinta)">$ 1.750.905 ÷ 210 = $ 8.337,64</p></div>
+      <div class="tarjeta"><h3>Recargo vs. extra</h3><p>El <strong style="color:var(--tinta)">recargo</strong> paga solo el porcentaje (la hora ya está en el salario). La <strong style="color:var(--tinta)">extra</strong> paga la hora completa más el porcentaje.</p><p class="mono" style="font-size:19px;margin-top:10px;color:var(--tinta)">RN: 8.337,64 × 0,35<br>ED: 8.337,64 × 1,25</p></div>
+      <div class="tarjeta" style="border-left:8px solid var(--veinticuatro)"><h3>1 de julio de 2027</h3><p>Ley 2466 de 2025, ya programada: festivo 100 %, festivo nocturno 135 %, extras festivas 125 % y 175 %.</p></div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Validar con nómina los códigos de exportación (010, 011, 012, 045–048): se pueden cambiar en la configuración.</li>
+    <li>Los porcentajes y el salario mínimo también son configurables, con contraseña.</li>
+    <li>Si un período cruza el 1 de julio de 2027, la liquidación muestra las dos tarifas en líneas separadas.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ CASO 1 · EL CASO ═════════════ -->
+<section class="slide" data-cap="Caso real">
+  <div class="ceja"><b>Caso real</b> · Así se ve en Programación de turnos</div>
+  <h2>Ana María trabaja turnos de 12 horas en diciembre. ¿Cuánto se le paga?</h2>
+  <div class="ficha">
+    <div><small>Empleada</small><b>Ana María Pérez</b></div>
+    <div><small>Documento</small><b class="mono">1012345678</b></div>
+    <div><small>Salario</small><b class="mono">$ 1.750.905</b></div>
+    <div><small>Período</small><b>6 al 19 dic 2026</b></div>
+    <div><small>Alimentación</small><b>30 minutos</b></div>
+  </div>
+  <div class="semanas-app" id="caso-semanas"></div>
+  <aside class="notas"><ul>
+    <li>Así se ve la programación en el sistema: cada día es una tarjeta con el color del turno.</li>
+    <li>Semana 1: libre el domingo, Día lunes y martes (el martes 8 es festivo), Noche el miércoles, libre el jueves, Día el viernes y Noche el sábado.</li>
+    <li>Semana 2: Día domingo y lunes, Noche martes y miércoles, libre el jueves, Día el viernes, libre el sábado.</li>
+    <li>Turno Día: 7 a. m. a 7 p. m. Turno Noche: 7 p. m. a 7 a. m. Con 30 minutos de alimentación, cada turno vale 11,5 horas.</li>
+    <li>Pregunta para el público: ¿cuántas horas extra creen que tiene? Respuesta en las siguientes diapositivas: 19,5 horas.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ CASO 2 · EN VIVO ═════════════ -->
+<section class="slide slide-vivo" data-cap="Caso real">
+  <div class="vivo-cabeza">
+    <div>
+      <div class="ceja" style="margin-bottom:8px"><span class="chip">En vivo</span> El sistema real, con el caso cargado</div>
+      <h2 style="font-size:44px;margin:0">Calcúlelo en el sistema</h2>
+    </div>
+    <a class="btn" href="demo/SISTEMA_DEMO.html" target="_blank" rel="noopener">Abrir en ventana completa ↗</a>
+  </div>
+  <div class="vivo">
+    <div class="vivo-marco"><iframe data-src="demo/SISTEMA_DEMO.html" title="Sistema de Control de Turnos en modo demostración"></iframe></div>
+    <ol class="vivo-pasos">
+      <li><b>Revise la programación</b>Las dos semanas ya están puestas. Puede cambiar cualquier día.</li>
+      <li><b>Ver resultados de Ana María Pérez</b>Botón azul debajo de las semanas.</li>
+      <li><b>Liquidación de Pago</b>Tercera pestaña: total $ 558.414.</li>
+      <li><b>Exportar resultados</b>Descarga el Excel real del caso.</li>
+    </ol>
+  </div>
+  <aside class="notas"><ul>
+    <li>Este es el sistema real funcionando dentro de la presentación, en modo demostración: lo que cambie aquí no se guarda ni toca datos reales.</li>
+    <li>Para volver a la presentación con el teclado, haga clic fuera del recuadro (por ejemplo, en el título) y use las flechas.</li>
+    <li>"Reiniciar caso" (abajo en el recuadro) vuelve a dejar el caso como al principio.</li>
+    <li>Idea para la demostración: cambie el jueves 17 de Libre a Día y vuelva a calcular: aparecen 11,5 h extra diurnas más.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ CASO 3 · LEER SEMANA 1 ═════════════ -->
+<section class="slide slide-guia" data-cap="Caso real" data-guia="0">
+  <div class="guia-cabeza">
+    <div class="ceja" style="margin:0"><b>Caso real</b> · Cómo leer los resultados</div>
+    <div class="guia-ctrl"><span class="guia-num"></span><button class="btn btn-sm guia-ant" aria-label="Paso anterior">←</button><button class="btn btn-sm primario guia-sig">Siguiente paso ↓</button></div>
+  </div>
+  <div class="guia">
+    <div class="guia-tabla"></div>
+    <div class="guia-lado">
+      <div class="guia-paso" aria-live="polite"></div>
+      <div class="guia-linea"></div>
+      <div class="guia-tope">
+        <div class="guia-tope-cab"><span>Horas que cuentan para el tope</span><b class="mono guia-tope-txt">0 de 42</b></div>
+        <div class="tanque"><div class="lleno"></div><div class="extra"></div><div class="marca42"></div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Esta es la tabla "Resultados Semanales" del sistema, con sus mismos colores. Avance con "Siguiente paso" o la flecha abajo.</li>
+    <li>La barra de la derecha muestra cuántas horas llevan sumadas hacia las 42. Cuando se llena, lo que sigue es extra.</li>
+    <li>Claves de la semana 1: el festivo del martes no suma al tope porque hubo días libres, y el tope se completa el domingo a las 3:00 a. m., dentro del turno Noche del sábado.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ CASO 4 · LEER SEMANA 2 ═════════════ -->
+<section class="slide slide-guia" data-cap="Caso real" data-guia="1">
+  <div class="guia-cabeza">
+    <div class="ceja" style="margin:0"><b>Caso real</b> · Cómo leer los resultados</div>
+    <div class="guia-ctrl"><span class="guia-num"></span><button class="btn btn-sm guia-ant" aria-label="Paso anterior">←</button><button class="btn btn-sm primario guia-sig">Siguiente paso ↓</button></div>
+  </div>
+  <div class="guia">
+    <div class="guia-tabla"></div>
+    <div class="guia-lado">
+      <div class="guia-paso" aria-live="polite"></div>
+      <div class="guia-linea"></div>
+      <div class="guia-tope">
+        <div class="guia-tope-cab"><span>Horas que cuentan para el tope</span><b class="mono guia-tope-txt">0 de 42</b></div>
+        <div class="tanque"><div class="lleno"></div><div class="extra"></div><div class="marca42"></div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Semana 2: el domingo trabajado sí suma al tope (no es festivo entre semana).</li>
+    <li>El tope se completa el jueves a las 3:00 a. m., durante el turno Noche del miércoles. Desde ahí todo es extra: 3 h extra nocturnas, 1 h extra diurna y el viernes completo (11,5 h extra diurnas).</li>
+    <li>Total de la semana: 15,5 h extra (57,5 − 42).</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 17 · LIQUIDACIÓN DEL CASO ═════════════ -->
+<section class="slide" data-cap="Cómo calcula">
+  <div class="ceja"><b>Caso real</b> · Liquidación de las dos semanas</div>
+  <h2>Lo que el sistema le entrega a nómina por esas dos semanas.</h2>
+  <div class="cols c2b" style="gap:56px">
+    <table class="entra">
+      <tr><th>Concepto</th><th class="num">Horas</th><th class="num">Valor hora</th><th class="num">Subtotal</th></tr>
+      <tr><td><i class="punto" style="background:var(--c-rn)"></i>Recargo nocturno 35 %</td><td class="num">33</td><td class="num">2.918</td><td class="num" data-contar="96300" data-formato="pesos">$ 96.300</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-rf)"></i>Recargo festivo 90 %</td><td class="num">23</td><td class="num">7.504</td><td class="num" data-contar="172589" data-formato="pesos">$ 172.589</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-rfn)"></i>Recargo festivo nocturno 125 %</td><td class="num">3</td><td class="num">10.422</td><td class="num" data-contar="31266" data-formato="pesos">$ 31.266</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-ed)"></i>Extra diurna 25 %</td><td class="num">12,5</td><td class="num">10.422</td><td class="num" data-contar="130276" data-formato="pesos">$ 130.276</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-en)"></i>Extra nocturna 75 %</td><td class="num">3</td><td class="num">14.591</td><td class="num" data-contar="43773" data-formato="pesos">$ 43.773</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-efd)"></i>Extra festiva diurna 115 %</td><td class="num">1</td><td class="num">17.926</td><td class="num" data-contar="17926" data-formato="pesos">$ 17.926</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-efn)"></i>Extra festiva nocturna 165 %</td><td class="num">3</td><td class="num">22.095</td><td class="num" data-contar="66284" data-formato="pesos">$ 66.284</td></tr>
+      <tr class="total"><td>Total recargos y extras</td><td class="num">78,5</td><td></td><td class="num" data-contar="558414" data-formato="pesos">$ 558.414</td></tr>
+    </table>
+    <div class="pila entra">
+      <div class="tarjeta"><h3><span data-contar="115">115</span> h trabajadas</h3><p>10 turnos de 11,5 h en dos semanas.</p></div>
+      <div class="tarjeta"><h3><span data-contar="19.5" data-dec="1">19,5</span> h extra</h3><p>4 h en la semana 1 y 15,5 h en la semana 2. Cada una con su tipo según la hora exacta en que ocurrió.</p></div>
+      <div class="tarjeta"><h3><span data-contar="59">59</span> h con recargo</h3><p>Nocturnas, festivas y festivas nocturnas dentro de la jornada ordinaria.</p></div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Estos valores son los mismos que muestra la pestaña Liquidación de Pago y la hoja del Excel.</li>
+    <li>Invitar a nómina a verificar a mano una o dos líneas, por ejemplo: 3 h × $ 22.095 = $ 66.284.</li>
+    <li>El total de horas de la tabla (78,5) suma recargos y extras; las horas ordinarias diurnas no generan pago adicional.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 18 · NOVEDADES ═════════════ -->
+<section class="slide" data-cap="Cómo calcula">
+  <div class="ceja"><b>Cómo calcula</b> · Novedades de nómina</div>
+  <h2>Cada novedad tiene una regla, y la regla se puede elegir.</h2>
+  <div class="cols c4" style="flex:none">
+    <div class="tarjeta entra"><h3>Aplica para jornada</h3><p>7 h por día cubren las 42 h, así la semana no queda con horas faltantes. <strong style="color:var(--tinta)">No genera extras.</strong></p><p style="margin-top:10px;font-size:19px">Incapacidad · Vacaciones · Permiso remunerado</p></div>
+    <div class="tarjeta entra"><h3>No aplica</h3><p>Solo se registra el día. No cuenta para jornada ni para extras.</p><p style="margin-top:10px;font-size:19px">Ausencia</p></div>
+    <div class="tarjeta entra"><h3>Reduce el tope</h3><p>Cada día de lunes a sábado baja el tope en 7 h.</p><p style="margin-top:10px;font-size:19px">Sin contrato (ingreso o retiro a mitad de semana)</p></div>
+    <div class="tarjeta entra"><h3>Jornada y extras</h3><p>Sus horas cuentan como trabajadas para llegar a 42 h. Disponible, pero no viene activada.</p><p style="margin-top:10px;font-size:19px">Se confirma con el asesor laboral</p></div>
+  </div>
+  <div class="tarjeta entra" style="margin-top:30px;border-left:8px solid #1E88E5">
+    <h3>Ejemplo: domingo a martes incapacitado, miércoles a sábado turnos de 11 h</h3>
+    <p>Incapacidad reconocida: 7 h el lunes y 7 h el martes (el domingo no suma). Turnos: 44 h. <strong style="color:var(--tinta)">Extras: 2 h</strong>, el sábado, porque solo los turnos trabajados generan extras.</p>
+  </div>
+  <aside class="notas"><ul>
+    <li>Las novedades en domingo o festivo nunca aportan horas.</li>
+    <li>Si la semana no tuvo ningún turno trabajado, la incapacidad o las vacaciones no muestran horas, pero las fechas sí salen en el Excel.</li>
+    <li>Punto para decidir con nómina: ¿están de acuerdo con que incapacidad, vacaciones y permiso "apliquen para jornada"?</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 19 · CASOS ESPECIALES ═════════════ -->
+<section class="slide" data-cap="Cómo calcula">
+  <div class="ceja"><b>Cómo calcula</b> · Casos especiales</div>
+  <h2>Los casos que más se discuten, ya resueltos.</h2>
+  <div class="cols c2" style="flex:none">
+    <div class="tarjeta entra" style="border-left:8px solid var(--noche)">
+      <h3>Semana partida entre dos períodos</h3>
+      <p>Turnos de 10 h de lunes a sábado: 60 h y 18 extras en la semana.</p>
+      <table style="margin-top:14px;font-size:20px">
+        <tr><th>Período</th><th class="num">Paga</th><th class="num">Extras</th></tr>
+        <tr><td>1 · domingo a miércoles</td><td class="num">30 h</td><td class="num">0</td></tr>
+        <tr><td>2 · jueves a sábado</td><td class="num">30 h</td><td class="num">18</td></tr>
+        <tr class="total"><td style="font-size:20px">Total</td><td class="num" style="font-size:20px">60 h</td><td class="num" style="font-size:20px">18</td></tr>
+      </table>
+      <p style="margin-top:12px;font-size:20px">Se pagan 18 extras, no 36. En el Excel esos días salen como "En período: No".</p>
+    </div>
+    <div class="pila">
+      <div class="tarjeta entra"><h3>Festivo con día libre en la semana</h3><p>Domingo libre, lunes festivo (10 h) y martes a sábado de 10 h: el festivo lleva recargo y no cuenta. <strong style="color:var(--tinta)">Extras: 8 h</strong> (50 − 42).</p></div>
+      <div class="tarjeta entra"><h3>Domingo trabajado sin ningún día libre</h3><p>Las horas de ese domingo se pagan como extras festivas.</p></div>
+      <div class="tarjeta entra"><h3>Turno sábado → domingo</h3><p>La parte posterior a la medianoche cuenta como festiva.</p></div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Semana partida: los días del período anterior se programan igual (se ven más claros). Sirven para saber cuándo empiezan las extras, pero no se pagan otra vez.</li>
+    <li>Todos estos casos tienen pruebas automáticas en el sistema que se corren con cada versión.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 20 · CAP 4 ═════════════ -->
+<section class="slide oscura capitulo" data-cap="Paso 3 · Resultados">
+  <div class="num">3</div>
+  <h2>Resultados y entrega</h2>
+  <p class="sub">Revisar, liquidar, exportar y cerrar el período.</p>
+  <div class="pasos-app"><span>1 Configuración</span><span>2 Programación</span><span class="on">3 Resultados</span></div>
+  <aside class="notas"><ul><li>Ahora: qué ve nómina y qué archivo recibe.</li></ul></aside>
+</section>
+
+<!-- ═════════════ 21 · RESULTADOS ═════════════ -->
+<section class="slide" data-cap="Paso 3 · Resultados">
+  <div class="ceja"><b>Paso 3</b> · Resultados</div>
+  <h2>Por empleado o de todos, con el resumen en pesos arriba.</h2>
+  <div class="cols c2">
+    <div class="captura entra"><div class="barra"><i></i><i></i><i></i><span>Resumen del período en pesos</span></div><div class="vista"><img src="img/15-resumen-pesos.png" alt="Resumen del período en pesos por empleado"></div><div class="pie">Comparado con el período anterior cerrado</div></div>
+    <div class="captura entra"><div class="barra"><i></i><i></i><i></i><span>Resultados de un empleado</span></div><div class="vista"><img src="img/06-resultados.png" alt="Resultados semanales de un empleado"></div><div class="pie">Semanales · Resumen total · Liquidación de pago</div></div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Tres pestañas: Resultados Semanales (detalle por día y el tope de cada semana), Resumen Total y Liquidación de Pago.</li>
+    <li>El resumen en pesos compara con el período anterior cerrado (por ejemplo, +12 %): sirve para detectar desviaciones.</li>
+    <li>"Atrás" vuelve a la programación sin perder nada.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 22 · EXCEL ═════════════ -->
+<section class="slide" data-cap="Paso 3 · Resultados">
+  <div class="ceja"><b>Paso 3</b> · El Excel</div>
+  <h2>Un archivo con todo lo que nómina necesita para cargar y auditar.</h2>
+  <div class="cols c2" style="flex:none;gap:30px">
+    <table class="entra">
+      <tr><th>Hoja</th><th>Para qué sirve</th></tr>
+      <tr><td><strong>Informe Horas Extras</strong></td><td>El formato para cargar a nómina, con el código de cada concepto.</td></tr>
+      <tr><td><strong>Novedades de Nómina</strong></td><td>Fechas de incapacidad, vacaciones, permisos, ausencias y sin contrato.</td></tr>
+      <tr><td><strong>Reglas aplicadas</strong></td><td>Salario mínimo, divisor, porcentajes y horario nocturno usados.</td></tr>
+      <tr><td><strong>Liquidación de Pago</strong></td><td>Valores en pesos por concepto.</td></tr>
+    </table>
+    <table class="entra">
+      <tr><th>Hoja</th><th>Para qué sirve</th></tr>
+      <tr><td><strong>Resumen Total Horas</strong></td><td>Totales del período por empleado.</td></tr>
+      <tr><td><strong>Semana 1, 2…</strong></td><td>El detalle de cada día.</td></tr>
+      <tr><td><strong>Resumen de Turnos</strong></td><td>Cuántos turnos de cada tipo hubo por semana.</td></tr>
+      <tr><td colspan="2" style="color:var(--tinta-2);font-size:20px">General (todos) o individual (un empleado). Una línea separa cada semana y otra más gruesa cada empleado.</td></tr>
+    </table>
+  </div>
+  <aside class="notas"><ul>
+    <li>Punto clave para nómina: la hoja "Reglas aplicadas" deja constancia de con qué valores se liquidó. Sirve de soporte ante cualquier reclamo.</li>
+    <li>Preguntar: ¿el Informe Horas Extras coincide con el formato de cargue que usan hoy? ¿Qué columnas les faltan?</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 23 · CIERRE DE PERÍODO ═════════════ -->
+<section class="slide" data-cap="Paso 3 · Resultados">
+  <div class="ceja"><b>Paso 3</b> · Cierre e historial</div>
+  <h2>Un período cerrado da siempre los mismos números.</h2>
+  <div class="cols c2b">
+    <div class="captura entra"><div class="barra"><i></i><i></i><i></i><span>Períodos cerrados</span></div><div class="vista"><img src="img/16-periodos-cerrados.png" alt="Lista de períodos cerrados"></div><div class="pie">Ver detalle · Descargar Excel · Eliminar</div></div>
+    <div class="pila entra">
+      <p><strong>Cerrar período</strong> guarda una copia fija de los turnos, los resultados y las reglas de ese momento: salario mínimo, porcentajes y conceptos.</p>
+      <p>Si después cambia la configuración, el Excel de ese período sale igual que el día del cierre.</p>
+      <div class="tarjeta" style="border-left:8px solid var(--dia)"><h3>Para qué le sirve a nómina</h3><p>Consultar o volver a descargar un período ya pagado, sin recalcular ni depender de la configuración actual.</p></div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Ejemplo: se cierra noviembre con el salario mínimo 2026. En enero se actualiza el mínimo 2027 y noviembre sigue dando lo mismo.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 24 · CONFIGURACIÓN DEL SISTEMA ═════════════ -->
+<section class="slide" data-cap="Administración">
+  <div class="ceja"><b>Administración</b> · Protegida con contraseña</div>
+  <h2>Los valores de ley se cambian desde una pantalla.</h2>
+  <div class="cols c2a">
+    <div class="pila compacta entra">
+      <div class="tarjeta"><h3>Salario, recargos y extras</h3><p>Salario mínimo, porcentaje y código de cada concepto, con el valor de la hora al lado. Cambios programados por fecha.</p></div>
+      <div class="tarjeta"><h3>Horario nocturno</h3><p>Inicio y fin, con vista de cómo queda cada turno.</p></div>
+      <div class="tarjeta"><h3>Conceptos de nómina</h3><p>Nombre, horas por día, cómo cuenta, si se informa en el Excel y color. Se pueden crear conceptos propios.</p></div>
+      <p style="font-size:21px;color:var(--tinta-2)">Nada se aplica hasta <strong style="color:var(--tinta)">Guardar cambios</strong>. Al guardar, recalcula a todos los empleados.</p>
+    </div>
+    <div class="captura entra"><div class="barra"><i></i><i></i><i></i><span>Configuración del sistema</span></div><div class="vista"><img src="img/09-configuracion-sistema.png" alt="Pantalla de configuración del sistema"></div><div class="pie">Cambio de salario mínimo cada año: un campo y Guardar</div></div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Cuando el Gobierno fije el mínimo 2027: se escribe el valor nuevo y se guarda. Los empleados que ganaban el mínimo anterior pasan al nuevo; los demás no cambian.</li>
+    <li>Si un dato está mal (por ejemplo, un código repetido), el campo se marca en rojo y no se guarda.</li>
+    <li>Propuesta: definir quién de nómina administra la contraseña.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 25 · RESPALDO ═════════════ -->
+<section class="slide" data-cap="Administración">
+  <div class="ceja"><b>Administración</b> · Datos y respaldo</div>
+  <h2>Un archivo de respaldo recupera todo, en cualquier equipo.</h2>
+  <div class="cols c2b">
+    <div class="captura entra"><div class="barra"><i></i><i></i><i></i><span>Datos y respaldo</span></div><div class="vista"><img src="img/17-respaldo.png" alt="Pestaña de datos y respaldo"></div><div class="pie">Descargar respaldo · Restaurar desde archivo</div></div>
+    <div class="pila entra">
+      <p><strong>Descargar respaldo</strong> guarda configuración, programación, empleados y períodos cerrados en un solo archivo.</p>
+      <p><strong>Restaurar desde archivo</strong> lo recupera en este u otro computador. Antes de reemplazar, descarga un respaldo de lo que había.</p>
+      <div class="tarjeta" style="border-left:8px solid var(--festivo)"><h3>Recordatorio semanal</h3><p>Si pasan 7 días sin respaldo, la pantalla principal lo recuerda.</p></div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Recomendación: guardar el respaldo fuera del computador (correo o carpeta compartida).</li>
+    <li>También sirve para pasar los datos de la versión ZIP al link web.</li>
+  </ul></aside>
+</section>
+
+<!-- ═════════════ 26 · CIERRE ═════════════ -->
+<section class="slide oscura" data-cap="Cierre">
+  <div class="ceja"><span class="chip">Siguiente paso</span> Demostración y acuerdos</div>
+  <h2 style="font-size:76px">Lo vemos funcionando, y acordamos qué validar juntos.</h2>
+  <div class="cols c2" style="flex:none;margin-top:16px">
+    <div class="tarjeta entra"><h3 style="color:#fff">Para validar con nómina</h3>
+      <ul class="lista" style="margin-top:10px">
+        <li style="font-size:23px;color:#B5C2D8">Códigos de exportación y formato del informe</li>
+        <li style="font-size:23px;color:#B5C2D8">Regla de incapacidad, vacaciones y permisos</li>
+        <li style="font-size:23px;color:#B5C2D8">Política de alimentación</li>
+        <li style="font-size:23px;color:#B5C2D8">Quién administra la configuración</li>
+        <li style="font-size:23px;color:#B5C2D8">Un período piloto, comparado con la liquidación actual</li>
+      </ul>
+    </div>
+    <div class="tarjeta entra" style="display:flex;flex-direction:column;justify-content:space-between">
+      <div><h3 style="color:#fff">Abrir el sistema</h3>
+      <p class="mono" style="font-size:30px;color:var(--dia);margin:12px 0 18px">turnos-claret.vercel.app</p>
+      <p>Manual de usuario completo dentro del sistema, en el botón de ayuda.</p></div>
+      <div style="display:flex;gap:12px;margin-top:20px">
+        <a class="btn primario" style="background:var(--dia);color:var(--tinta);border-color:var(--dia);text-decoration:none" href="https://turnos-claret.vercel.app" target="_blank" rel="noopener">Abrir link web</a>
+        <a class="btn" style="color:#fff;border-color:#fff;text-decoration:none" href="../sistema/INICIO_TURNOS.html" target="_blank">Abrir versión local</a>
+      </div>
+    </div>
+  </div>
+  <aside class="notas"><ul>
+    <li>Si quiere repetir la demostración: vuelva a la diapositiva "Calcúlelo en el sistema" (tecla I para el índice) o abra la versión local, que es el sistema completo.</li>
+    <li>Cerrar con la propuesta de un período piloto en paralelo con el método actual.</li>
+    <li>Agradecer y acordar fecha de seguimiento.</li>
+  </ul></aside>
+</section>
+
+  <div id="pie"><span id="pie-cap"></span><span id="pie-num"></span></div>
+  <div id="progreso"><i></i></div>
+</div></div>
+
+<div id="panel-notas" aria-live="polite"><h4>Notas para el expositor</h4><div id="notas-cuerpo"></div></div>
+<div id="ayuda"><kbd>←</kbd><kbd>→</kbd> avanzar · <kbd>N</kbd> notas · <kbd>I</kbd> índice · <kbd>F</kbd> pantalla completa · <kbd>L</kbd> modo ligero</div>
+<div id="indice" role="dialog" aria-label="Índice de diapositivas"><h4>Índice</h4><ol id="indice-lista"></ol></div>
+<div id="lupa" role="dialog" aria-label="Imagen ampliada"><img alt=""></div>
+<div class="flechas"><button id="ant" aria-label="Diapositiva anterior">‹</button><button id="sig" aria-label="Diapositiva siguiente">›</button></div>
+
+<script>
+(() => {
+  /* ── Utilidades de la regla de 24 h ─────────────── */
+  const NOCHE = [[0, 6], [19, 24]];
+  const pct = (h) => (h / 24 * 100) + "%";
+  function pintarRegla(el, tramos, { comida = [], oscuro = false } = {}) {
+    el.innerHTML = "";
+    NOCHE.forEach(([a, b]) => { const n = document.createElement("div"); n.className = "noct"; n.style.left = pct(a); n.style.width = pct(b - a); el.appendChild(n); });
+    tramos.forEach(([a, b, color]) => { const t = document.createElement("div"); t.className = "turno"; t.style.left = pct(a); t.style.width = pct(b - a); t.style.background = color; el.appendChild(t); });
+    comida.forEach(([a, b]) => { const c = document.createElement("div"); c.className = "comida"; c.style.left = pct(a); c.style.width = pct(b - a); if (oscuro) c.style.background = "#E8EDF5"; el.appendChild(c); });
+  }
+  pintarRegla(document.getElementById("reloj-portada"), [[7, 19, "#F2B632"], [19, 24, "#5B7BC9"], [0, 7, "#5B7BC9"]], { comida: [[7, 7.5], [19, 19.5]], oscuro: true });
+  (() => {
+    const r = document.getElementById("reloj-portada");
+    const pista = document.createElement("div"); pista.className = "pista-aguja"; r.appendChild(pista);
+    const a = document.createElement("div"); a.className = "aguja"; pista.appendChild(a);
+    const t0 = performance.now();
+    setInterval(() => { const k = ((performance.now() - t0) % 14000) / 14000; const h = k * 24; const hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 15) * 15; a.dataset.h = `${hh % 12 === 0 ? 12 : hh % 12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "a. m." : "p. m."}`; }, 120);
+  })();
+  pintarRegla(document.getElementById("regla-alim"), [[7.5, 19, "#F2B632"]], { comida: [[7, 7.5]] });
+
+  const turnos = [
+    { nombre: "Día", codigo: "D", horario: "7:00 a. m. – 7:00 p. m.", tramos: [[7.5, 19, "#F2B632"]], comida: [[7, 7.5]], detalle: "11,5 h · todas diurnas" },
+    { nombre: "Noche", codigo: "N", horario: "7:00 p. m. – 7:00 a. m.", tramos: [[19.5, 24, "#2E4A8B"], [0, 7, "#2E4A8B"]], comida: [[19, 19.5]], detalle: "11,5 h · 10,5 nocturnas + 1 diurna" },
+    { nombre: "24 Horas", codigo: "24T", horario: "7:00 a. m. – 7:00 a. m.", tramos: [[7.5, 19, "#7B5CD6"], [19.5, 24, "#7B5CD6"], [0, 7, "#7B5CD6"]], comida: [[7, 7.5], [19, 19.5]], detalle: "23 h · dos pausas de alimentación" },
+  ];
+  const cont = document.getElementById("reglas-turnos");
+  turnos.forEach((t) => {
+    const d = document.createElement("div");
+    d.className = "tarjeta";
+    d.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><h3 style="margin:0">${t.nombre} <span class="codigo">${t.codigo}</span></h3><span class="mono" style="font-size:17px;color:var(--tinta-2)">${t.horario}</span></div><div class="regla"></div><div class="escala"><span>12 a. m.</span><span>6 a. m.</span><span>12 m.</span><span>6 p. m.</span><span>12 a. m.</span></div><p style="margin-top:4px;font-size:20px"><strong style="color:var(--tinta)">${t.detalle}</strong></p>`;
+    cont.appendChild(d);
+    pintarRegla(d.querySelector(".regla"), t.tramos, { comida: t.comida });
+  });
+
+    /* ── Caso real: datos verificados con el motor de cálculo del sistema ───────
+     Columnas: [Ordinarias, Nocturnas, Festivas, Noc. Festivas, Extras Ord., Extras Noc., Extras Fest., Extras Noc. Fest.] */
+  const TURNO_TXT = { D: ["Día", "7:00 am – 7:00 pm"], N: ["Noche", "7:00 pm – 7:00 am"], C: ["Libre", "Descanso"] };
+  const CASO = [
+    {
+      titulo: "Semana 1 (6/12/2026 - 12/12/2026)",
+      extraTope: "• Festivo con solo recargo: 11.50h • Cubren la jornada: 0.00h",
+      filas: [
+        { dia: "Domingo", f: "6/12/2026", t: "C", fest: true, v: [0, 0, 0, 0, 0, 0, 0, 0] },
+        { dia: "Lunes", f: "7/12/2026", t: "D", v: [11.5, 0, 0, 0, 0, 0, 0, 0] },
+        { dia: "Martes", f: "8/12/2026", t: "D", fest: true, v: [0, 0, 11.5, 0, 0, 0, 0, 0] },
+        { dia: "Miércoles", f: "9/12/2026", t: "N", v: [1, 10.5, 0, 0, 0, 0, 0, 0] },
+        { dia: "Jueves", f: "10/12/2026", t: "C", v: [0, 0, 0, 0, 0, 0, 0, 0] },
+        { dia: "Viernes", f: "11/12/2026", t: "D", v: [11.5, 0, 0, 0, 0, 0, 0, 0] },
+        { dia: "Sábado", f: "12/12/2026", t: "N", v: [0, 4.5, 0, 3, 0, 0, 1, 3] },
+      ],
+      pasos: [
+        { etq: "Semana 1", titulo: "6 al 12 de diciembre", texto: "Vamos <b>día por día</b>, como lo hace el sistema. La barra de abajo muestra cuántas horas llevan sumadas hacia las <b>42 de la semana</b>. Lo que pase de 42 es extra.", cuenta: 0 },
+        { filas: [0], etq: "Domingo 6", titulo: "Libre", texto: "No trabaja. Como la semana tiene <b>al menos un día libre</b>, el festivo del martes solo tendrá recargo y no sumará al tope.", cuenta: 0 },
+        { filas: [1], celdas: [[1, 0]], etq: "Lunes 7 · Día", titulo: "11,5 h ordinarias", texto: "De 7:00 a 7:30 a. m. es alimentación. De 7:30 a. m. a 7:00 p. m. son <b>11,5 h ordinarias</b>: de día, sin recargo.", cuenta: 11.5,
+          linea: { inicio: 7, tramos: [[0.5, "alim"], [11.5, "ord", "Ordinarias"]] } },
+        { filas: [2], celdas: [[2, 2]], etq: "Martes 8 · Día · Festivo", titulo: "11,5 h festivas", texto: "Trabaja en festivo: <b>11,5 h festivas</b>, con recargo del 90 %. Como la semana tuvo día libre, <b>no suman al tope</b>: la barra no se mueve.", cuenta: 11.5,
+          linea: { inicio: 7, tramos: [[0.5, "alim"], [11.5, "fest", "Festivas"]] } },
+        { filas: [3], celdas: [[3, 0], [3, 1]], etq: "Miércoles 9 · Noche", titulo: "10,5 nocturnas + 1 ordinaria", texto: "De 7:30 p. m. a 6:00 a. m.: <b>10,5 h nocturnas</b> (recargo 35 %). De 6:00 a 7:00 a. m. ya es de día: <b>1 h ordinaria</b>.", cuenta: 23,
+          linea: { inicio: 19, tramos: [[0.5, "alim"], [10.5, "noc", "Nocturnas"], [1, "ord", "Ord."]] } },
+        { filas: [4, 5], celdas: [[5, 0]], etq: "Jueves libre · Viernes 11 · Día", titulo: "Van 34,5 horas", texto: "El viernes suma otras <b>11,5 h ordinarias</b>. Faltan <b>7,5 h</b> para llegar a las 42.", cuenta: 34.5,
+          linea: { inicio: 7, tramos: [[0.5, "alim"], [11.5, "ord", "Ordinarias"]] } },
+        { filas: [6], celdas: [[6, 1], [6, 3], [6, 6], [6, 7]], etq: "Sábado 12 · Noche", titulo: "Aquí se completan las 42 h", texto: "7:30 p. m. a 12:00: <b>4,5 h nocturnas</b> (van 39). A las 12:00 ya es domingo: <b>3 h nocturnas festivas</b> completan las 42 h a las <b>3:00 a. m.</b> Desde ahí todo es extra: <b>3 h extra nocturnas festivas</b> y <b>1 h extra festiva</b>.", cuenta: 46,
+          linea: { inicio: 19, tope: 3, tramos: [[0.5, "alim"], [4.5, "noc", "Noct."], [3, "nfest", "Noc. fest."], [3, "enfest", "Extra"], [1, "efest", "Ext."]] } },
+        { total: true, celdas: [[7, 6], [7, 7]], etq: "Total semana 1", titulo: "4 h extra", texto: "57,5 h trabajadas. <b>4 h extra</b>: 1 festiva y 3 nocturnas festivas. El festivo del martes dejó 11,5 h de recargo, pero ninguna extra.", cuenta: 46 },
+      ],
+    },
+    {
+      titulo: "Semana 2 (13/12/2026 - 19/12/2026)",
+      extraTope: "• Cubren la jornada: 0.00h",
+      filas: [
+        { dia: "Domingo", f: "13/12/2026", t: "D", fest: true, v: [0, 0, 11.5, 0, 0, 0, 0, 0] },
+        { dia: "Lunes", f: "14/12/2026", t: "D", v: [11.5, 0, 0, 0, 0, 0, 0, 0] },
+        { dia: "Martes", f: "15/12/2026", t: "N", v: [1, 10.5, 0, 0, 0, 0, 0, 0] },
+        { dia: "Miércoles", f: "16/12/2026", t: "N", v: [0, 7.5, 0, 0, 1, 3, 0, 0] },
+        { dia: "Jueves", f: "17/12/2026", t: "C", v: [0, 0, 0, 0, 0, 0, 0, 0] },
+        { dia: "Viernes", f: "18/12/2026", t: "D", v: [0, 0, 0, 0, 11.5, 0, 0, 0] },
+        { dia: "Sábado", f: "19/12/2026", t: "C", v: [0, 0, 0, 0, 0, 0, 0, 0] },
+      ],
+      pasos: [
+        { etq: "Semana 2", titulo: "13 al 19 de diciembre", texto: "Mismos turnos de 11,5 h, en otro orden. El acumulado vuelve a <b>cero</b>: cada semana empieza el domingo.", cuenta: 0 },
+        { filas: [0], celdas: [[0, 2]], etq: "Domingo 13 · Día", titulo: "11,5 h festivas que sí suman", texto: "Trabajar el domingo da <b>11,5 h festivas</b> (recargo 90 %). A diferencia del festivo entre semana, el domingo <b>sí suma al tope</b>.", cuenta: 11.5,
+          linea: { inicio: 7, tramos: [[0.5, "alim"], [11.5, "fest", "Festivas"]] } },
+        { filas: [1, 2], celdas: [[1, 0], [2, 0], [2, 1]], etq: "Lunes 14 · Día · Martes 15 · Noche", titulo: "Van 34,5 horas", texto: "Lunes: <b>11,5 h ordinarias</b>. Martes en la noche: <b>10,5 h nocturnas</b> y <b>1 h ordinaria</b>. Faltan 7,5 h para las 42.", cuenta: 34.5 },
+        { filas: [3], celdas: [[3, 1], [3, 4], [3, 5]], etq: "Miércoles 16 · Noche", titulo: "Aquí se completan las 42 h", texto: "De 7:30 p. m. a 3:00 a. m.: <b>7,5 h nocturnas</b> completan las 42 h. De 3:00 a 6:00 a. m.: <b>3 h extra nocturnas</b>. De 6:00 a 7:00 a. m.: <b>1 h extra ordinaria</b>.", cuenta: 46,
+          linea: { inicio: 19, tope: 3, tramos: [[0.5, "alim"], [7.5, "noc", "Nocturnas"], [3, "enoc", "Extra noc."], [1, "eord", "Ext."]] } },
+        { filas: [4, 5], celdas: [[5, 4]], etq: "Jueves libre · Viernes 18 · Día", titulo: "Todo el turno es extra", texto: "Como ya pasó el tope, las 11,5 h del viernes son <b>extras ordinarias</b> (diurnas, 25 % más la hora).", cuenta: 57.5,
+          linea: { inicio: 7, tramos: [[0.5, "alim"], [11.5, "eord", "Extra ordinaria"]] } },
+        { total: true, celdas: [[7, 4], [7, 5]], etq: "Total semana 2", titulo: "15,5 h extra", texto: "57,5 h trabajadas − 42 = <b>15,5 h extra</b>: 12,5 diurnas y 3 nocturnas. Sumadas a la semana 1: <b>19,5 h extra</b> en el período.", cuenta: 57.5 },
+      ],
+    },
+  ];
+  const COLS = [["c-ord", "Horas<br>Ordinarias"], ["c-noc", "Horas<br>Nocturnas"], ["c-fest", "Horas<br>Festivas"], ["c-nfest", "Horas<br>Noc. Festivas"], ["c-eord", "Extras<br>Ordinarias"], ["c-enoc", "Extras<br>Nocturnas"], ["c-efest", "Extras<br>Festivas"], ["c-enfest", "Extras<br>Noc. Festivas"]];
+  const COLOR_LINEA = { alim: "#0F1B33", ord: "#059669", noc: "#7c3aed", fest: "#dc2626", nfest: "#be185d", eord: "#ea580c", enoc: "#9333ea", efest: "#dc2626", enfest: "#be185d" };
+  const f2 = (x) => x.toFixed(2);
+  const coma = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
+  const hora = (h) => { h = ((h % 24) + 24) % 24; const hh = Math.floor(h), mm = Math.round((h - hh) * 60); const h12 = hh % 12 === 0 ? 12 : hh % 12; return `${h12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "a. m." : "p. m."}`; };
+
+  // Tarjetas de la semana, como en Programación de turnos
+  const contSemanas = document.getElementById("caso-semanas");
+  CASO.forEach((s, si) => {
+    const w = document.createElement("div");
+    w.className = "semana-app app";
+    w.innerHTML = `<h4>${s.titulo}</h4><div class="dias-app">${s.filas.map((d, i) => {
+      const [nom, hor] = TURNO_TXT[d.t];
+      return `<div class="dia-app t-${d.t}${d.fest && d.dia !== "Domingo" ? " festivo" : ""}" style="--d:${si * 7 + i}">${d.fest ? '<span class="tag">Festivo</span>' : ""}<div class="nom">${d.dia}</div><div class="fec">${d.f.replace(/^(\d+)\/(\d+)/, (m, a, b) => `${a.padStart(2, "0")}/${b}`)}</div><div class="sel"><span>${nom}<small>${hor}</small></span></div></div>`;
+    }).join("")}</div>`;
+    contSemanas.appendChild(w);
+  });
+
+  // Guías de lectura de resultados
+  const guias = [];
+  document.querySelectorAll(".slide-guia").forEach((slide) => {
+    const s = CASO[Number(slide.dataset.guia)];
+    const cont = slide.querySelector(".guia-tabla");
+    cont.classList.add("app");
+    const tot = COLS.map((_, c) => s.filas.reduce((a, r) => a + r.v[c], 0));
+    const totalTurno = tot.reduce((a, b) => a + b, 0);
+    cont.innerHTML = `<h4>${s.titulo}</h4><p class="tope-app">Tope de horas para esta semana: 42 horas<span>${s.extraTope}</span></p>
+      <table class="t-app"><thead><tr><th>Día</th><th>Turno</th>${COLS.map(([c, t]) => `<th class="${c}">${t}</th>`).join("")}<th>Horas<br>x Turno</th></tr></thead>
+      <tbody>${s.filas.map((r) => {
+        const [nom, hor] = TURNO_TXT[r.t];
+        const suma = r.v.reduce((a, b) => a + b, 0);
+        return `<tr class="${r.fest ? "fest" : ""}"><td><strong>${r.dia}</strong><small>${r.f}</small></td><td><span class="badge-app t-${r.t}">${nom}<small>(${hor.replace("–", "-")})</small></span></td>${r.v.map((x, c) => `<td class="${COLS[c][0]} ${x > 0 ? "pos" : "cero"}">${f2(x)}</td>`).join("")}<td class="${suma > 0 ? "pos" : "cero"}" style="color:${suma > 0 ? "#0f172a" : ""}">${f2(suma)}</td></tr>`;
+      }).join("")}</tbody>
+      <tfoot><tr><td colspan="2">TOTAL SEMANA</td>${tot.map((x, c) => `<td class="${COLS[c][0]}">${f2(x)}</td>`).join("")}<td>${f2(totalTurno)}</td></tr></tfoot></table>`;
+    const g = { slide, s, paso: 0 };
+    guias.push(g);
+    slide.querySelector(".guia-sig").addEventListener("click", () => moverGuia(g, 1));
+    slide.querySelector(".guia-ant").addEventListener("click", () => moverGuia(g, -1));
+    pintarGuia(g);
+  });
+
+  function pintarGuia(g) {
+    const p = g.s.pasos[g.paso];
+    const { slide } = g;
+    const cont = slide.querySelector(".guia-tabla");
+    const filas = [...cont.querySelectorAll("tbody tr")];
+    const pie = cont.querySelector("tfoot tr");
+    cont.querySelectorAll(".foco,.brilla").forEach((x) => x.classList.remove("foco", "brilla"));
+    const hayFoco = Boolean(p.filas || p.total);
+    cont.classList.toggle("enfocando", hayFoco);
+    (p.filas || []).forEach((i) => filas[i].classList.add("foco"));
+    if (p.total) pie.classList.add("foco");
+    (p.celdas || []).forEach(([r, c]) => {
+      const tr = r === 7 ? pie : filas[r];
+      const td = tr.children[r === 7 ? c + 1 : c + 2];
+      void td.offsetWidth; td.classList.add("brilla");
+    });
+    const caja = slide.querySelector(".guia-paso");
+    caja.innerHTML = `<div class="etq">${p.etq}</div><h3>${p.titulo}</h3><p>${p.texto}</p>`;
+    caja.classList.remove("cambia"); void caja.offsetWidth; caja.classList.add("cambia");
+    // Línea de tiempo del turno
+    const lin = slide.querySelector(".guia-linea");
+    if (p.linea) {
+      const total = p.linea.tramos.reduce((a, [h]) => a + h, 0);
+      let t = p.linea.inicio;
+      const marcas = [hora(t)];
+      const barras = p.linea.tramos.map(([h, tipo, txt], k) => {
+        t += h; marcas.push(hora(t));
+        const extra = ["eord", "enoc", "efest", "enfest"].includes(tipo);
+        const fondo = extra ? `repeating-linear-gradient(135deg,${COLOR_LINEA[tipo]} 0 7px,${COLOR_LINEA[tipo]}cc 7px 14px)` : COLOR_LINEA[tipo];
+        return `<span style="flex:${h};background:${fondo};animation-delay:${k * 0.15}s" title="${txt || "Alimentación"}: ${coma(h)} h">${h >= 2.5 ? (txt || "") + " " + coma(h) + " h" : ""}</span>`;
+      }).join("");
+      const etiquetas = p.linea.tramos.map(([h], k) => `<span style="flex:${h}">${k === 0 ? marcas[0] : ""}</span>`).join("");
+      const offTope = p.linea.tope != null ? ((p.linea.tope + 24 - p.linea.inicio) % 24) : null;
+      const marcaTope = offTope != null ? `<div class="linea-tope" style="left:${offTope / total * 100}%"><b>42 h · ${hora(p.linea.tope)}</b></div>` : "";
+      const tope = offTope != null ? `<div class="linea-ley">La raya roja marca las <b>${hora(p.linea.tope)}</b>: ahí se completan las 42 h y lo que sigue es extra.</div>` : "";
+      lin.innerHTML = `<div class="tit">El turno, hora por hora</div><div class="linea-caja"><div class="linea-turno">${barras}</div>${marcaTope}</div><div class="linea-horas">${etiquetas}<span style="flex:0">${marcas[marcas.length - 1]}</span></div><div class="linea-ley">${p.linea.tramos.map(([h, tipo, txt]) => `<span style="color:${COLOR_LINEA[tipo]};font-weight:700">■</span> ${txt || "Alimentación"} ${coma(h)} h`).join(" · ")}</div>${tope}`;
+      lin.classList.add("ver");
+    } else {
+      lin.classList.remove("ver");
+      lin.innerHTML = "";
+    }
+    // Barra hacia el tope
+    const MAX = 60;
+    const ord = Math.min(p.cuenta, 42), ext = Math.max(0, p.cuenta - 42);
+    slide.querySelector(".tanque .lleno").style.width = (ord / MAX * 100) + "%";
+    const ex = slide.querySelector(".tanque .extra");
+    ex.style.left = (42 / MAX * 100) + "%"; ex.style.width = (ext / MAX * 100) + "%";
+    slide.querySelector(".tanque .marca42").style.left = `calc(${42 / MAX * 100}% - 1px)`;
+    slide.querySelector(".guia-tope-txt").textContent = ext > 0 ? `42 + ${coma(ext)} extra` : `${coma(p.cuenta)} de 42`;
+    slide.querySelector(".guia-num").textContent = `Paso ${g.paso + 1} de ${g.s.pasos.length}`;
+    slide.querySelector(".guia-ant").disabled = g.paso === 0;
+    slide.querySelector(".guia-sig").textContent = g.paso === g.s.pasos.length - 1 ? "Volver a empezar ↺" : "Siguiente paso ↓";
+  }
+  function moverGuia(g, d) {
+    const n = g.s.pasos.length;
+    g.paso = d > 0 && g.paso === n - 1 ? 0 : Math.max(0, Math.min(n - 1, g.paso + d));
+    pintarGuia(g);
+  }
+  const guiaActiva = () => guias.find((g) => g.slide.classList.contains("activa"));
+
+  // Contadores animados
+  function contar(el) {
+    const fin = Number(el.dataset.contar);
+    const pesos = el.dataset.formato === "pesos";
+    const dec = Number(el.dataset.dec || 0);
+    const fmt = (x) => (pesos ? "$ " : "") + x.toLocaleString("es-CO", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = fmt(fin); return; }
+    const t0 = performance.now(), dur = 1300;
+    const paso = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmt(fin * e);
+      if (k < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  }
+
+  /* ── Motor de diapositivas ─────────────────────── */
+  const lienzo = document.getElementById("lienzo");
+  const slides = [...document.querySelectorAll(".slide")];
+  const panel = document.getElementById("panel-notas");
+  let actual = 0;
+
+  function escalar() {
+    const s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    lienzo.style.transform = `translate(-50%, -50%) scale(${s})`;
+  }
+  const ANIMABLES = ":scope > .ceja, :scope > h2, :scope > .sub, .tarjeta, .captura, table:not(.t-app) tr, .lista li, .pasos-app span, .ficha, .vivo-pasos li, .vivo-marco, .guia-tabla, .guia-lado, .reloj, .firma, .pila > p, .leyenda";
+  function recuperarTeclado() {
+    if (document.activeElement && document.activeElement.tagName === "IFRAME") document.activeElement.blur();
+    window.focus();
+  }
+  function prepararEntrada(s) {
+    if (s.dataset.preparado) return;
+    s.dataset.preparado = "1";
+    [...s.querySelectorAll(ANIMABLES)].forEach((el, i) => { el.setAttribute("data-a", ""); el.style.setProperty("--i", Math.min(i, 16)); });
+  }
+  // La demostración en vivo se carga una sola vez. Se precarga al inicio para que
+  // llegar a esa diapositiva no se trabe en un equipo lento.
+  function cargarDemo() {
+    const marco = document.querySelector("iframe[data-src]");
+    if (!marco || marco.getAttribute("src")) return;
+    // El sistema enfoca un campo al cargar: devolver el teclado a la presentación
+    marco.addEventListener("load", () => [200, 700, 1500].forEach((t) => setTimeout(recuperarTeclado, t)), { once: true });
+    marco.setAttribute("src", marco.dataset.src);
+  }
+  // Modo ligero: tecla L. Se recuerda en este equipo.
+  const aviso = document.createElement("div"); aviso.id = "aviso"; document.body.appendChild(aviso);
+  let tAviso;
+  function avisar(txt) { aviso.textContent = txt; aviso.classList.add("ver"); clearTimeout(tAviso); tAviso = setTimeout(() => aviso.classList.remove("ver"), 2600); }
+  function ponerLigero(si, mostrar) {
+    document.body.classList.toggle("ligero", si);
+    try { localStorage.setItem("presentacionLigero", si ? "1" : "0"); } catch (e) {}
+    if (mostrar) avisar(si ? "Modo ligero activado · tecla L para volver a las animaciones" : "Animaciones completas · tecla L para modo ligero");
+  }
+  let pref = null;
+  try { pref = localStorage.getItem("presentacionLigero"); } catch (e) {}
+  if (pref === "1") ponerLigero(true, false);
+  else if (pref === null) {
+    // Primera vez en este equipo: medir si dibuja con fluidez; si va lento, activar modo ligero solo.
+    let n = 0, lentos = 0, prev = performance.now();
+    const medir = (ahora) => {
+      if (ahora - prev > 40) lentos++;
+      prev = ahora;
+      if (++n < 60) requestAnimationFrame(medir);
+      else if (lentos > 12) ponerLigero(true, true);
+    };
+    setTimeout(() => requestAnimationFrame((a) => { prev = a; requestAnimationFrame(medir); }), 1500);
+  }
+
+  function ir(n) {
+    const previo = actual;
+    actual = Math.max(0, Math.min(slides.length - 1, n));
+    if (previo !== actual && slides[previo]) {
+      lienzo.classList.toggle("adelante", actual > previo);
+      lienzo.classList.toggle("atras", actual < previo);
+      const ps = slides[previo];
+      ps.classList.add("saliendo");
+      clearTimeout(ps._t); ps._t = setTimeout(() => ps.classList.remove("saliendo"), 320);
+    }
+    const s = slides[actual];
+    prepararEntrada(s);
+    slides.forEach((x, i) => x.classList.toggle("activa", i === actual));
+    s.querySelectorAll("[data-contar]").forEach(contar);
+    cargarDemo();
+    recuperarTeclado();
+    lienzo.classList.toggle("lienzo-oscuro", s.classList.contains("oscura"));
+    document.getElementById("pie-cap").textContent = s.dataset.cap || "";
+    document.getElementById("pie-num").textContent = `${actual + 1} / ${slides.length}`;
+    document.querySelector("#progreso i").style.width = ((actual + 1) / slides.length * 100) + "%";
+    const notas = s.querySelector(".notas");
+    document.getElementById("notas-cuerpo").innerHTML = notas ? notas.innerHTML : "<p>Sin notas.</p>";
+    if (history.replaceState) history.replaceState(null, "", "#" + (actual + 1));
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (document.getElementById("lupa").classList.contains("abierta")) { if (e.key === "Escape" || e.key === " ") cerrarLupa(); return; }
+    if (document.getElementById("indice").classList.contains("abierto")) { if (e.key === "Escape" || e.key.toLowerCase() === "i") toggleIndice(); return; }
+    const k = e.key;
+    const g = guiaActiva();
+    if (g && (k === "ArrowDown" || k === "Enter")) { e.preventDefault(); moverGuia(g, 1); return; }
+    if (g && k === "ArrowUp") { e.preventDefault(); moverGuia(g, -1); return; }
+    if (["ArrowRight", "PageDown", " "].includes(k)) { e.preventDefault(); ir(actual + 1); }
+    else if (["ArrowLeft", "PageUp", "Backspace"].includes(k)) { e.preventDefault(); ir(actual - 1); }
+    else if (k === "Home") ir(0);
+    else if (k === "End") ir(slides.length - 1);
+    else if (k.toLowerCase() === "l") ponerLigero(!document.body.classList.contains("ligero"), true);
+    else if (k.toLowerCase() === "n") panel.classList.toggle("abierto");
+    else if (k.toLowerCase() === "i") toggleIndice();
+    else if (k.toLowerCase() === "f") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  });
+  document.getElementById("ant").addEventListener("click", () => ir(actual - 1));
+  document.getElementById("sig").addEventListener("click", () => ir(actual + 1));
+
+  // Índice
+  const lista = document.getElementById("indice-lista");
+  slides.forEach((s, i) => {
+    const t = (s.querySelector("h2") || s.querySelector("h1"))?.textContent || "";
+    const li = document.createElement("li");
+    li.innerHTML = `<button><span>${i + 1}</span>${s.dataset.cap} · ${t}</button>`;
+    li.querySelector("button").addEventListener("click", () => { toggleIndice(); ir(i); });
+    lista.appendChild(li);
+  });
+  function toggleIndice() { const el = document.getElementById("indice"); el.classList.toggle("abierto"); if (el.classList.contains("abierto")) lista.querySelectorAll("button")[actual].focus(); }
+
+  // Lupa para capturas
+  const lupa = document.getElementById("lupa");
+  document.querySelectorAll(".captura .vista").forEach((v) => v.addEventListener("click", () => {
+    const img = v.querySelector("img");
+    lupa.querySelector("img").src = img.src; lupa.querySelector("img").alt = img.alt;
+    lupa.classList.add("abierta"); lupa.scrollTop = 0;
+  }));
+  function cerrarLupa() { lupa.classList.remove("abierta"); }
+  lupa.addEventListener("click", cerrarLupa);
+
+  // Ocultar la ayuda después de unos segundos
+  setTimeout(() => { document.getElementById("ayuda").style.opacity = "0"; }, 6000);
+
+  window.addEventListener("resize", escalar);
+  escalar();
+  window.addEventListener("hashchange", () => { const n = parseInt(location.hash.slice(1), 10); if (Number.isFinite(n) && n - 1 !== actual) ir(n - 1); });
+  // Flechas visibles solo al mover el mouse
+  const flechas = document.querySelector(".flechas");
+  let tFlechas;
+  document.addEventListener("mousemove", () => { flechas.style.opacity = "1"; clearTimeout(tFlechas); tFlechas = setTimeout(() => { flechas.style.opacity = "0"; }, 2200); });
+  const inicial = parseInt(location.hash.slice(1), 10);
+  ir(Number.isFinite(inicial) ? inicial - 1 : 0);
+  setTimeout(cargarDemo, 3500);
+})();
+</script>
+</body>
+</html>
