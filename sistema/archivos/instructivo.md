@@ -1,5 +1,5 @@
 # Manual de usuario
-## Control de Turnos y Horas Extras · Versión 11
+## Control de Turnos y Horas Extras · Versión 12
 
 Este manual explica, paso a paso y sin términos técnicos, cómo programar los turnos de los empleados, revisar sus horas extras y recargos, y descargar el informe para nómina.
 
@@ -367,7 +367,7 @@ La pantalla tiene tres pestañas:
 | Pestaña | Qué se cambia |
 |---|---|
 | **Salario, recargos y extras** | El **salario mínimo** y, debajo, el porcentaje de cada recargo y de cada hora extra con su código para el Excel. Al lado se ve cuánto vale la hora con ese porcentaje. |
-| **Horario nocturno** | La hora en que empieza y termina el horario nocturno. Debajo se ve cómo queda cada turno (horas diurnas y nocturnas). |
+| **Horario nocturno** | La hora en que empieza y termina el horario nocturno (de ley: **7:00 p. m. a 6:00 a. m.**). Debajo se ve cómo queda cada turno (horas diurnas y nocturnas). Revise **a. m.** y **p. m.**: el sistema no deja guardar un horario nocturno "de día" (por ejemplo, de 7:00 a. m. a 7:00 p. m.), y el botón **Usar 7:00 pm a 6:00 am** lo deja como manda la ley. Si encuentra uno así guardado, lo corrige solo y avisa. |
 | **Conceptos de nómina** | Para cada concepto (incapacidad, vacaciones, permiso, ausencia, sin contrato y los propios): nombre, horas por día, **cómo cuenta**, si se **informa en el Excel** y su **color**. Con **Nuevo concepto** se crea uno propio. |
 
 ![Configuración del sistema](archivos/manual/09-configuracion-sistema.png)

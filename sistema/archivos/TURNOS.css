@@ -5079,3 +5079,8 @@ body {
 .rp-titulos span:first-child { text-align: left; }
 #seccion-empleados .pc-panel + .pc-panel,
 #seccion-historial .historial-lista { margin-top: 16px; }
+
+/* ---------- Aviso de horario nocturno mal configurado ---------- */
+.aviso-nocturno { background: #fef2f2; border-color: #fecaca; border-left-color: #dc2626; margin: 0 0 1rem; }
+.aviso-nocturno[hidden] { display: none !important; }
+.sc-nocturno-ayuda { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 0 0; color: var(--color-texto-secundario, #475569); font-size: .92rem; }

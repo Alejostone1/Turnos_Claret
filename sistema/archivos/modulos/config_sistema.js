@@ -101,6 +101,8 @@ class ConfiguracionDelSistema {
       errores.push({ campo: "nocturno", mensaje: "Defina la hora de inicio y de fin del horario nocturno." });
     } else if (b.nocturno.inicio === b.nocturno.fin) {
       errores.push({ campo: "nocturno", mensaje: "El horario nocturno no puede empezar y terminar a la misma hora." });
+    } else if (!this._nocturnoPasaMedianoche(b.nocturno.inicio, b.nocturno.fin)) {
+      errores.push({ campo: "nocturno", mensaje: `De ${this.formatearHoraAMPM(b.nocturno.inicio)} a ${this.formatearHoraAMPM(b.nocturno.fin)} es de día. El horario nocturno debe empezar en la noche y terminar en la madrugada, por ejemplo de 7:00 pm a 6:00 am. Revise am y pm.` });
     }
     Object.entries(b.conceptos).forEach(([codigo, t]) => {
       if (!String(t.nombre || "").trim()) errores.push({ campo: `concepto-nombre-${codigo}`, mensaje: "Escriba el nombre del concepto." });
@@ -185,10 +187,59 @@ class ConfiguracionDelSistema {
   /**
    * Abre la configuración del sistema con un borrador nuevo.
    */
+  /**
+   * El horario nocturno siempre pasa la medianoche (por ejemplo 19:00 a 06:00).
+   * Un rango como 07:00 a 19:00 es de día: suele ser 7:00 p. m. escrito como a. m.
+   */
+  _nocturnoPasaMedianoche(inicio, fin) {
+    if (!/^\d{2}:\d{2}$/.test(inicio || "") || !/^\d{2}:\d{2}$/.test(fin || "")) return true;
+    return this._toMinutes(fin) < this._toMinutes(inicio);
+  }
+
+  /** Muestra u oculta el aviso de horario nocturno mal configurado. */
+  _actualizarAvisoNocturno() {
+    if (typeof document === "undefined") return;
+    const aviso = document.getElementById("aviso-nocturno");
+    if (!aviso) return;
+    const { inicio, fin } = this.configuracion.recargoNocturno || {};
+    const mal = !this._nocturnoPasaMedianoche(inicio, fin);
+    aviso.hidden = !mal;
+    if (!mal) return;
+    const texto = document.getElementById("aviso-nocturno-texto");
+    if (texto) {
+      texto.textContent = `Está de ${this.formatearHoraAMPM(inicio)} a ${this.formatearHoraAMPM(fin)}, es decir, de día. Así los turnos de noche casi no reciben recargo nocturno y sus extras salen como diurnas. Lo correcto es de 7:00 pm a 6:00 am.`;
+    }
+    const boton = document.getElementById("btn-aviso-nocturno");
+    if (boton && !boton.dataset.listo) {
+      boton.dataset.listo = "1";
+      boton.addEventListener("click", () => {
+        this._pestanaConfigPendiente = "nocturno";
+        this.solicitarContraseñaParaConfig();
+      });
+    }
+  }
+
+  /** Pone en el borrador el horario nocturno de ley (7:00 pm a 6:00 am). */
+  _usarNocturnoLegal() {
+    const b = this._borradorSistema;
+    if (!b) return;
+    b.nocturno = { inicio: "19:00", fin: "06:00" };
+    const ini = document.getElementById("config-inicio-recargoNocturno");
+    const fin = document.getElementById("config-fin-recargoNocturno");
+    if (ini) ini.value = "19:00";
+    if (fin) fin.value = "06:00";
+    this._renderNocturno();
+    this._actualizarBarraConfigSistema();
+  }
+
   abrirConfiguracionSistema() {
     this._borradorSistema = this.crearBorradorConfiguracion();
     this._borradorOriginal = JSON.stringify(this._borradorSistema);
     this.renderConfiguracionSistema();
+    if (this._pestanaConfigPendiente) {
+      this._mostrarPestanaConfigSistema(this._pestanaConfigPendiente);
+      this._pestanaConfigPendiente = null;
+    }
   }
 
   _configSistemaModificada() {
@@ -358,6 +409,12 @@ class ConfiguracionDelSistema {
       if (resumenEl) {
         const pasa = this._toMinutes(b.nocturno.fin) <= this._toMinutes(b.nocturno.inicio);
         resumenEl.innerHTML = `<strong>${this._formatearHoras(duracion)} h</strong> nocturnas al día<span>${this.formatearHoraAMPM(b.nocturno.inicio)} a ${this.formatearHoraAMPM(b.nocturno.fin)}${pasa ? " del día siguiente" : ""}</span>`;
+      }
+      const errorEl = document.getElementById("error-nocturno");
+      if (errorEl) {
+        errorEl.textContent = this._nocturnoPasaMedianoche(b.nocturno.inicio, b.nocturno.fin)
+          ? ""
+          : `De ${this.formatearHoraAMPM(b.nocturno.inicio)} a ${this.formatearHoraAMPM(b.nocturno.fin)} es de día. Revise am y pm: lo usual es de 7:00 pm a 6:00 am.`;
       }
       if (reglaEl) {
         // Regla con solo la franja nocturna
@@ -599,6 +656,7 @@ class ConfiguracionDelSistema {
     // Lo que depende de la configuración se redibuja con los valores nuevos
     this.generarTarjetasTurnosDinamicos();
     this._refrescarProgramacion();
+    this._actualizarAvisoNocturno();
     if (cambio.minimoNuevo !== cambio.minimoAnterior) {
       const n = cambio.empleadosActualizados;
       const detalle = n

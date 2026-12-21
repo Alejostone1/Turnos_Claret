@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
-    <link rel="stylesheet" href="archivos/TURNOS.css?v=202612030100">
+    <link rel="stylesheet" href="archivos/TURNOS.css?v=202612210100">
     <script defer src="archivos/vendor/marked-12.0.2.min.js"></script>
 </head>
 <body>
@@ -28,7 +28,7 @@
                     <p class="subtitulo">Programación, horas extras y liquidación</p>
                 </div>
             </div>
-            <span class="barra-app-version">Versión 11</span>
+            <span class="barra-app-version">Versión 12</span>
         </header>
         <nav class="pasos-app" id="pasos-app" aria-label="Pasos">
             <ol>
@@ -39,6 +39,16 @@
         </nav>
 
     <main class="contenido-principal">
+            <!-- Aviso: horario nocturno que no pasa la medianoche (p. ej. 7:00 a. m. a 7:00 p. m.) -->
+            <div id="aviso-nocturno" class="aviso-programacion aviso-nocturno" role="alert" hidden>
+                <div class="aviso-texto">
+                    <strong>El horario nocturno está mal configurado</strong>
+                    <span class="aviso-detalle" id="aviso-nocturno-texto"></span>
+                </div>
+                <div class="aviso-acciones">
+                    <button type="button" id="btn-aviso-nocturno" class="pc-boton pc-boton-primario">Corregir en Configuración</button>
+                </div>
+            </div>
             <!-- Sección de Configuración -->
             <section id="seccion-configuracion" class="pc">
                 <div class="pc-titulo">
@@ -427,6 +437,8 @@
                             </div>
                             <div class="sc-nocturno-resumen" id="sc-nocturno-resumen" aria-live="polite"></div>
                         </div>
+                        <p class="sc-nocturno-ayuda">Revise <strong>am</strong> y <strong>pm</strong>: el horario nocturno empieza en la noche y termina en la madrugada del día siguiente.
+                            <button type="button" id="btn-nocturno-legal" class="pc-boton pc-boton-secundario">Usar 7:00 pm a 6:00 am</button></p>
                         <div class="sc-nocturno-regla" id="sc-nocturno-regla"></div>
                         <span id="error-nocturno" class="mensaje-error-campo" role="alert"></span>
                     </section>
@@ -779,17 +791,17 @@
     </div>
 
     <script defer src="archivos/vendor/xlsx-js-style-1.2.0.bundle.js"></script>
-    <script defer src="archivos/instructivo.js?v=202612030100"></script>
-    <script defer src="archivos/TURNOS.js?v=202612030100"></script>
-    <script defer src="archivos/modulos/festivos.js?v=202612030100"></script>
-    <script defer src="archivos/modulos/motor.js?v=202612030100"></script>
-    <script defer src="archivos/modulos/vigencias.js?v=202612030100"></script>
-    <script defer src="archivos/modulos/config_sistema.js?v=202612030100"></script>
-    <script defer src="archivos/modulos/resultados.js?v=202612030100"></script>
-    <script defer src="archivos/modulos/persistencia.js?v=202612030100"></script>
-    <script defer src="archivos/modulos/excel.js?v=202612030100"></script>
-    <script defer src="archivos/modulos/empleados.js?v=202612030100"></script>
-    <script defer src="archivos/modulos/historial.js?v=202612030100"></script>
-    <script defer src="archivos/modulos/respaldo.js?v=202612030100"></script>
+    <script defer src="archivos/instructivo.js?v=202612210100"></script>
+    <script defer src="archivos/TURNOS.js?v=202612210100"></script>
+    <script defer src="archivos/modulos/festivos.js?v=202612210100"></script>
+    <script defer src="archivos/modulos/motor.js?v=202612210100"></script>
+    <script defer src="archivos/modulos/vigencias.js?v=202612210100"></script>
+    <script defer src="archivos/modulos/config_sistema.js?v=202612210100"></script>
+    <script defer src="archivos/modulos/resultados.js?v=202612210100"></script>
+    <script defer src="archivos/modulos/persistencia.js?v=202612210100"></script>
+    <script defer src="archivos/modulos/excel.js?v=202612210100"></script>
+    <script defer src="archivos/modulos/empleados.js?v=202612210100"></script>
+    <script defer src="archivos/modulos/historial.js?v=202612210100"></script>
+    <script defer src="archivos/modulos/respaldo.js?v=202612210100"></script>
 </body>
 </html>

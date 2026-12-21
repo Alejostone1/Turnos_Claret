@@ -901,6 +901,17 @@ class SistemaTurnosMejorado {
       });
     }
 
+    // El horario nocturno siempre pasa la medianoche (ley: 7:00 pm a 6:00 am).
+    // Un horario guardado "de día" (p. ej. 07:00 a 19:00, un pm escrito como am) daña
+    // todos los recargos nocturnos: se corrige solo al horario de ley.
+    const rn = config.recargoNocturno || {};
+    const aMin = (h) => { const [hh, mm] = String(h).split(":").map(Number); return hh * 60 + mm; };
+    if (/^\d{2}:\d{2}$/.test(rn.inicio || "") && /^\d{2}:\d{2}$/.test(rn.fin || "") && aMin(rn.fin) >= aMin(rn.inicio)) {
+      this._nocturnoCorregido = { inicio: rn.inicio, fin: rn.fin };
+      config.recargoNocturno = { ...rn, inicio: "19:00", fin: "06:00" };
+      huboLimpiezaInicial = true;
+    }
+
     if (huboLimpiezaInicial) {
       localStorage.setItem("configuracionTurnos", JSON.stringify(config));
     }
@@ -1018,6 +1029,12 @@ class SistemaTurnosMejorado {
     if (typeof this.configurarEventosEmpleados === "function") this.configurarEventosEmpleados();
     if (typeof this.configurarEventosHistorial === "function") this.configurarEventosHistorial();
     if (typeof this.configurarEventosRespaldo === "function") this.configurarEventosRespaldo();
+    document.getElementById("btn-nocturno-legal")?.addEventListener("click", () => this._usarNocturnoLegal());
+    if (typeof this._actualizarAvisoNocturno === "function") this._actualizarAvisoNocturno();
+    if (this._nocturnoCorregido) {
+      const { inicio, fin } = this._nocturnoCorregido;
+      setTimeout(() => this.mostrarNotificacion(`El horario nocturno estaba de ${this.formatearHoraAMPM(inicio)} a ${this.formatearHoraAMPM(fin)} (de día) y se corrigió a 7:00 pm – 6:00 am. Vuelva a calcular y exportar los resultados.`, "error"), 400);
+    }
   }
 
   /** El salario base del período y el del modal de empleado parten del salario mínimo configurado. */
@@ -1376,7 +1393,7 @@ class SistemaTurnosMejorado {
     setTimeout(() => {
       notificacion.classList.add("saliendo");
       setTimeout(() => notificacion.remove(), 250);
-    }, tipo === "error" ? 5000 : 3500);
+    }, tipo === "error" ? 9000 : 3500);
   }
 
   _formatarNombreConfig(key) {
