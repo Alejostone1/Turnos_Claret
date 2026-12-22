@@ -189,8 +189,7 @@ class ExportacionExcel {
     }
     seccion("FESTIVOS ENTRE SEMANA");
     filas.push(
-      ["Festivo trabajado en semana con día libre", "Solo recargo", "Sus horas llevan recargo festivo; no cuentan para las 42 h ni son extras"],
-      ["Festivo trabajado en semana sin días libres", "Cuenta para extras", "Sus horas suman como cualquier día; pueden ser extras festivas"],
+      ["Festivo trabajado", "Cuenta para las 42 h", "Dentro de las 42 h lleva recargo festivo; lo que pase de 42 h es extra festiva"],
       ["Festivo no trabajado", "Descanso remunerado", `Cubre ${this._redondearHoras(tope / 6)} h de la jornada; no baja el tope para las extras`],
       ["Domingo trabajado", "Regla de domingo", "Sin días libres en la semana: sus horas son extras festivas"],
     );

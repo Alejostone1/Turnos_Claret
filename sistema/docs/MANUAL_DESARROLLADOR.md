@@ -142,7 +142,7 @@ Punto de entrada: `calcularTurnos(documentos = null)` → por cada empleado `_ca
 2. `semanaConTurnoReal` = hay al menos un turno dinámico o manual (`M`).
 0. **Días de otro período:** `dia.enRango === false`. Cuentan para el tope y el acumulado de la semana, pero `semana.resumen` (lo que se paga) suma solo los días del período. `semana.resumenSemanaCompleta` y `semana.horasFueraDelPeriodo` dan la semana entera. El Informe y las Novedades omiten esos días.
 3. **Tope:** `42 + Σ ajusteTope` (conceptos con `reduce_tope`, de lunes a sábado).
-   **Festivos entre semana:** `opcionesFestivo.festivoSinExtras = (hay algún "C" en la semana)`. Con ese indicador, `_procesarTurnoDetallado()` clasifica los tramos que caen en un festivo de lunes a sábado como horas festivas ordinarias, sin avanzar el acumulado, y los suma en `horasFestivoSinExtras`. Un festivo no trabajado (`C` o vacío) cubre `tope / 6` horas de la deuda.
+   **Festivos entre semana:** las horas trabajadas en festivo avanzan el acumulado como cualquier día; `_distribuirHoras()` las clasifica como festivas (dentro del tope) o extras festivas (después). Un festivo no trabajado (`C` o vacío) cubre `tope / 6` horas de la deuda.
 4. Recorre los días en orden con `horasAcumuladasParaExtras`:
    - **Turno trabajado:** `calcularHorasTurno()` o turno manual → `_procesarTurnoDetallado()`.
    - **Domingo trabajado sin ningún `C` en la semana:** se procesa con el acumulado = tope (todo extra).

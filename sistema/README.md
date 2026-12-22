@@ -246,7 +246,7 @@ El **salario mínimo** se configura en *Configuración del sistema* (por defecto
 - Los días se recorren en orden llevando un **acumulado semanal**. Para las extras solo suman las horas realmente trabajadas (turnos dinámicos y manual). Incapacidad y vacaciones cuentan para la jornada, no para extras (10.2).
 - Cada minuto trabajado se clasifica **cronológicamente**: lo anterior al instante en que se alcanza el tope es ordinario; lo posterior es extra, con la naturaleza (diurna/nocturna, hábil/festiva) del momento en que ocurre.
 - Los festivos no trabajados **no reducen** el tope: son descanso remunerado y cubren 7 h de la jornada (no quedan horas faltantes).
-- **Festivo entre semana trabajado:** si la semana tiene al menos un día libre (`C`), sus horas solo llevan recargo festivo y **no** suman al acumulado de extras. Si la semana no tiene días libres, suman como cualquier día.
+- **Festivo entre semana trabajado:** sus horas suman al acumulado como cualquier día (con o sin día libre). Dentro del tope llevan recargo festivo; después del tope son extras festivas.
 - Domingo trabajado sin ningún día libre (`C`) en la semana: sus horas se liquidan como extras.
 
 ### 10.2 Conceptos especiales

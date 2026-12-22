@@ -1,5 +1,5 @@
 # Manual de usuario
-## Control de Turnos y Horas Extras · Versión 12
+## Control de Turnos y Horas Extras · Versión 13
 
 Este manual explica, paso a paso y sin términos técnicos, cómo programar los turnos de los empleados, revisar sus horas extras y recargos, y descargar el informe para nómina.
 
@@ -290,7 +290,7 @@ En **Informe Horas Extras** y **Novedades de Nómina**, una línea oscura separa
 - El sistema va sumando las horas **en el orden en que ocurren**. Lo que pase de 42 horas es **extra**.
 - **Horario nocturno:** de **7:00 p. m. a 6:00 a. m.** (se puede cambiar en Configuración del sistema).
 - **Domingos y festivos** generan recargo festivo.
-- **Festivo entre semana trabajado:** si en esa semana (domingo a sábado) hay al menos un día **libre**, las horas del festivo **solo llevan recargo festivo**: no cuentan para las 42 horas ni son extras. Si la semana **no tiene días libres**, el festivo cuenta como cualquier día y sus horas pueden ser extras festivas.
+- **Festivo entre semana trabajado:** sus horas **cuentan para las 42 horas** como cualquier día. Dentro de las 42 llevan **recargo festivo**; las que pasen de 42 son **extras festivas**.
 - **Festivo no trabajado:** es descanso remunerado. No deja horas faltantes y **no baja** el tope de 42 horas para las extras.
 - Un turno que empieza el sábado y termina el domingo: la parte del domingo cuenta como festiva.
 
@@ -327,10 +327,8 @@ Por defecto **no aplica**: el día queda registrado y no se paga, y las horas tr
 
 ### Semana con festivo
 *Ejemplo:* domingo libre, lunes festivo trabajado (10 h) y martes a sábado turnos de 10 h.
-Las 10 h del festivo llevan **recargo festivo**. Como hay un día libre, no cuentan para las 42 h.
-Extras: **8 horas** (50 h de martes a sábado − 42).
-
-Si esa misma semana no tuviera días libres, el festivo sí contaría para las extras.
+Las 10 h del festivo llevan **recargo festivo** y también cuentan para las 42 h.
+Extras: **18 horas** (60 h de lunes a sábado − 42).
 
 ### Sin contrato (ingresó o se retiró a mitad de semana)
 Marque con **SC** los días en que no tenía contrato. Cada día de lunes a sábado con SC **baja el tope** de la semana en 7 horas. El domingo con SC no lo baja.

@@ -57,6 +57,8 @@ function crearApp({ almuerzo = { tipo: "predefinido", tiempoEnHoras: 1 } } = {})
     X10: { id: "t_x10", nombre: "Diez", codigo: "X10", inicio: "07:00", fin: "17:00", color: "#fde68a", descontarAlimentacion: false, activo: true },
     NM: { id: "t_nm", nombre: "Noche corta", codigo: "NM", inicio: "22:00", fin: "06:00", color: "#c7d2fe", descontarAlimentacion: false, activo: true },
     MA: { id: "t_ma", nombre: "Madrugada", codigo: "MA", inicio: "04:00", fin: "12:00", color: "#fecaca", descontarAlimentacion: false, activo: true },
+    CD: { id: "t_cd", nombre: "Día 9 h", codigo: "CD", inicio: "07:00", fin: "17:00", color: "#fef3c7", descontarAlimentacion: true, activo: true },
+    CN: { id: "t_cn", nombre: "Noche 13 h", codigo: "CN", inicio: "17:00", fin: "07:00", color: "#dbeafe", descontarAlimentacion: true, activo: true },
   };
   app.actualizarTiposTurno();
   app.mostrarResultados = () => {};

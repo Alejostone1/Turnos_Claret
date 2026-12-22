@@ -302,7 +302,7 @@ class MotorDeCalculo {
     return Number.isFinite(valor) && valor > 0 ? valor : SistemaTurnosMejorado.SALARIO_MINIMO_POR_DEFECTO;
   }
 
-  calcularHorasTurno(tipoTurno, fecha, horasAcumuladasParaExtras = 0, horasMaximas, opciones = {}) {
+  calcularHorasTurno(tipoTurno, fecha, horasAcumuladasParaExtras = 0, horasMaximas) {
     const resultado = {
       horasOrdinarias: 0,
       horasNocturnas: 0,
@@ -363,8 +363,7 @@ class MotorDeCalculo {
         turnoDinamico.fin,
         horasAcumuladasParaExtras,
         horasMaximas,
-        turnoDinamico.descontarAlimentacion !== false,
-        opciones
+        turnoDinamico.descontarAlimentacion !== false
       );
     }
 
@@ -420,8 +419,7 @@ class MotorDeCalculo {
     finTurnoStr,
     horasAcumuladas,
     horasMaximas,
-    descontarAlimentacion = true,
-    opciones = {}
+    descontarAlimentacion = true
   ) {
     const esFestivoInicio = this.esFestivo(fecha);
     const fechaSiguiente = new Date(fecha);
@@ -491,15 +489,6 @@ class MotorDeCalculo {
     let horasAcumuladasLocal = horasAcumuladas;
     tramos.forEach((tramo) => {
       const horas = tramo.minutos / 60;
-      const fechaTramo = tramo.esDiaSiguiente ? fechaSiguiente : fecha;
-      const esFestivoTramo = tramo.esDiaSiguiente ? esFestivoSiguiente : esFestivoInicio;
-      if (opciones.festivoSinExtras && esFestivoTramo && fechaTramo.getDay() !== 0) {
-        // Festivo entre semana en una semana con día libre: solo se reconoce el recargo
-        // festivo. Estas horas no cuentan para las 42 h ni pueden ser extras.
-        this._distribuirHoras(horas, tramo.esNocturno, true, resultado, 0, Infinity);
-        resultado.horasFestivoSinExtras = (resultado.horasFestivoSinExtras || 0) + horas;
-        return;
-      }
       this._distribuirHoras(
         horas,
         tramo.esNocturno,
@@ -599,13 +588,10 @@ class MotorDeCalculo {
       );
       let diasLibresCount = turnosDeLaSemanaCompleta.filter((t) => t === "C").length;
       // Regla de festivos entre semana (lunes a sábado):
-      // - Si la semana tiene al menos un día libre, las horas trabajadas en el festivo
-      //   solo reciben el recargo festivo: no suman para las 42 h ni generan extras.
-      // - Si la semana no tiene días libres, suman como cualquier día (pueden ser extras festivas).
+      // - Las horas trabajadas en el festivo cuentan para las 42 h como cualquier día.
+      //   Dentro de las 42 h llevan recargo festivo; después, son extras festivas.
       // - Un festivo no trabajado (libre) es descanso remunerado: cubre la jornada de ese
       //   día en las horas faltantes, pero no baja el tope de 42 h para las extras.
-      const semanaConLibre = diasLibresCount > 0;
-      const opcionesFestivo = { festivoSinExtras: semanaConLibre };
       const horasJornadaDiaria = this.horasMaximasSemanalesNormal / 6;
 
       // --- PASO 2: TOPE DE HORAS SEMANALES ---
@@ -684,8 +670,7 @@ class MotorDeCalculo {
                 horario.fin,
                 acumuladorDelDia,
                 horasMaximasAjustadas,
-                true,
-                opcionesFestivo
+                true
               );
               resultadoDelTurno.inicio = horario.inicio;
               resultadoDelTurno.fin = horario.fin;
@@ -693,15 +678,14 @@ class MotorDeCalculo {
           } else {
             resultadoDelTurno = {
               ...resultadoDelTurno,
-              ...this.calcularHorasTurno(turno, dia.fecha, acumuladorDelDia, horasMaximasAjustadas, opcionesFestivo),
+              ...this.calcularHorasTurno(turno, dia.fecha, acumuladorDelDia, horasMaximasAjustadas),
               inicio: this.tiposTurno[turno]?.inicio || null,
               fin: this.tiposTurno[turno]?.fin || null,
             };
           }
 
-          // Las horas de festivo con solo recargo no avanzan el acumulado de extras,
-          // pero sí son horas trabajadas (cubren la jornada).
-          horasAcumuladasParaExtras += resultadoDelTurno.totalHoras - (resultadoDelTurno.horasFestivoSinExtras || 0);
+          // Todas las horas trabajadas (también las de festivo) avanzan el acumulado.
+          horasAcumuladasParaExtras += resultadoDelTurno.totalHoras;
           horasTrabajadasSemana += resultadoDelTurno.totalHoras;
         } else if (turno) {
           // Día no trabajado: libre o concepto de nómina. Nunca genera horas trabajadas.
@@ -738,7 +722,7 @@ class MotorDeCalculo {
           "horasOrdinarias", "horasNocturnas", "horasFestivas", "horasNocturnasFestivas",
           "extrasOrdinarias", "extrasNocturnas", "extrasFestivas", "extrasNocturnasFestivas",
           "totalHoras", "horasEfectivasParaExtras", "horasEquivalentesTope",
-          "horasIncapacidad", "horasVacaciones", "horasFestivoSinExtras", "horasReconocidas",
+          "horasIncapacidad", "horasVacaciones", "horasReconocidas",
         ].forEach((key) => {
           resultadoDelTurno[key] = this._redondearHoras(resultadoDelTurno[key]);
         });

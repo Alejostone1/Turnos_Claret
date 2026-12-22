@@ -611,9 +611,9 @@ seccion("Semanas con festivo entre semana");
   };
   // Lunes 2 nov 2026 es festivo (Todos los Santos)
   let s = semana("2026-11-01", ["C", "X10", "X10", "X10", "X10", "X10", "X10"]);
-  assert("Con día libre: el festivo trabajado solo lleva recargo (10 h festivas, 0 extras ese día)",
+  assert("Festivo dentro de las 42 h: lleva recargo (10 h festivas, 0 extras ese día)",
     [r2(s.turnos[1].horasFestivas), extras(s.turnos[1])], [10, 0]);
-  assert("Con día libre: el festivo no suma para las 42 h → extras 50 − 42 = 8", extras(s.resumen), 8);
+  assert("El festivo trabajado cuenta para las 42 h → extras 60 − 42 = 18", extras(s.resumen), 18);
   assert("El tope sigue en 42 h", s.horasMaximas, 42);
 
   s = semana("2026-11-01", ["S7", "X10", "X10", "X10", "X10", "X10", "X10"]);
@@ -626,12 +626,27 @@ seccion("Semanas con festivo entre semana");
 
   // Viernes 25 dic 2026 es festivo (Navidad)
   s = semana("2026-12-20", ["C", "X10", "X10", "X10", "X10", "X10", "X10"]);
-  assert("Festivo después de 40 h: sin extras ese día; las extras salen del sábado",
-    [extras(s.turnos[5]), r2(s.turnos[5].horasFestivas), extras(s.turnos[6])], [0, 10, 8]);
+  assert("Festivo después de 40 h: 2 h con recargo, 8 h extras festivas; el sábado todo extra",
+    [r2(s.turnos[5].horasFestivas), r2(s.turnos[5].extrasFestivas), extras(s.turnos[6])], [2, 8, 10]);
   s = semana("2026-12-20", ["C", "X10", "X10", "X10", "N", "C", "X10"]);
-  assert("Turno nocturno que cruza al festivo: solo las horas del festivo quedan sin sumar",
-    [r2(s.turnos[4].horasNocturnas), r2(s.turnos[4].horasNocturnasFestivas), r2(s.turnos[4].horasFestivoSinExtras)], [5, 6, 6]);
-  assert("…y las extras se calculan con las horas de días normales (45 − 42 = 3)", extras(s.resumen), 3);
+  assert("Turno nocturno que cruza al festivo: separa las horas de cada día",
+    [r2(s.turnos[4].horasNocturnas), r2(s.turnos[4].horasNocturnasFestivas)], [5, 6]);
+  assert("…y todas suman para las 42 h (51 − 42 = 9)", extras(s.resumen), 9);
+
+  // Caso reportado por nómina (almuerzo de 1 h): 9 + 9 + 9 (festivo) + 13 + 9 = 49 h → 7 extras el sábado
+  const semanaUnaHora = (inicio, turnos) => {
+    const app = crearApp({ almuerzo: { tipo: "predefinido", tiempoEnHoras: 1 } });
+    agregarEmpleado(app, { documento: "1", inicio, semanas: [turnos] });
+    app.calcularTurnos();
+    return app.empleados.get("1").resultados[0];
+  };
+  s = semanaUnaHora("2026-12-06", ["CD", "CD", "CD", "CN", "C", "C", "CD"]);
+  assert("Semana real con festivo: 49 h trabajadas → 7 extras, todas el sábado",
+    [r2(s.turnos.reduce((a, d) => a + d.totalHoras, 0)), extras(s.resumen), r2(s.turnos[6].extrasOrdinarias)], [49, 7, 7]);
+  // 13 + 9 + 9 + 13 + 13 = 57 h: el tope se cumple a las 5 a. m. del festivo
+  s = semanaUnaHora("2026-12-20", ["CN", "C", "CD", "CD", "CN", "CN", "C"]);
+  assert("Noches en festivo después de 42 h: extras nocturnas y festivas nocturnas (15 en total)",
+    [extras(s.resumen), extras(s.turnos[4]), r2(s.turnos[5].extrasNocturnasFestivas), r2(s.turnos[5].extrasNocturnas)], [15, 2, 5, 6]);
 
   s = semana("2026-10-18", ["C", "X10", "X10", "X10", "X10", "X10", "X10"]);
   assert("Semana sin festivo: sin cambios (60 − 42 = 18 extras)", extras(s.resumen), 18);
