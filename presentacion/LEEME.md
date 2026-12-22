@@ -29,7 +29,7 @@ Ana María Pérez, salario mínimo 2026, alimentación de 30 minutos, del 6 al 1
 
 - Semana 1 (6–12 dic): Libre, Día, Día (festivo), Noche, Libre, Día, Noche
 - Semana 2 (13–19 dic): Día, Día, Noche, Noche, Libre, Día, Libre
-- Resultado: 19,5 h extra y **$ 558.414** en recargos y extras.
+- Resultado: 31 h extra y **$ 687.647** en recargos y extras.
 
 | Diapositiva | Qué muestra |
 |---|---|

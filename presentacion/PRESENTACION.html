@@ -341,7 +341,7 @@ body.ligero #lienzo{box-shadow:none}
 <section class="slide oscura portada" data-cap="Inicio">
   <div class="ceja"><span class="chip">Nómina Medellín</span> Presentación del aplicativo</div>
   <h1>Turnos y horas extras, <em>calculados minuto a minuto.</em></h1>
-  <p class="sub">Sistema de Control de Turnos y Horas Extras · Versión 12</p>
+  <p class="sub">Sistema de Control de Turnos y Horas Extras · Versión 13</p>
   <div class="reloj">
     <div class="regla" id="reloj-portada"></div>
     <div class="escala"><span>12 a. m.</span><span>6 a. m.</span><span>12 m.</span><span>6 p. m.</span><span>12 a. m.</span></div>
@@ -361,7 +361,7 @@ body.ligero #lienzo{box-shadow:none}
   <h2>Liquidar turnos a mano tiene cuatro puntos donde se equivoca uno.</h2>
   <div class="cols c4" style="flex:none;margin-top:20px">
     <div class="tarjeta entra"><h3>La medianoche</h3><p>Un turno de 7 p. m. a 7 a. m. mezcla horas nocturnas y diurnas, y a veces de dos días distintos.</p></div>
-    <div class="tarjeta entra"><h3>Domingos y festivos</h3><p>Cambian el recargo, y si la semana tiene día libre, el festivo ni siquiera cuenta para las 42 horas.</p></div>
+    <div class="tarjeta entra"><h3>Domingos y festivos</h3><p>Cambian el recargo, y sus horas también cuentan para las 42 de la semana: pueden terminar siendo extras festivas.</p></div>
     <div class="tarjeta entra"><h3>El momento exacto</h3><p>La hora 43 de la semana es extra. Saber si cayó de día, de noche o en festivo exige seguir la semana hora por hora.</p></div>
     <div class="tarjeta entra"><h3>Las novedades</h3><p>Incapacidad, vacaciones, permisos y ausencias cuentan distinto para la jornada y para las extras.</p></div>
   </div>
@@ -384,7 +384,7 @@ body.ligero #lienzo{box-shadow:none}
       <div class="tarjeta entra"><h3>Usted descarga</h3><p>Un Excel con el informe para nómina, con los códigos de cada concepto, las novedades y las reglas aplicadas.</p></div>
     </div>
     <div class="tarjeta entra" style="display:flex;flex-direction:column;justify-content:center">
-      <h3 style="margin-bottom:22px">Lo que trae la versión 12</h3>
+      <h3 style="margin-bottom:22px">Lo que trae la versión 13</h3>
       <ul class="lista">
         <li>Empleados guardados y carga masiva desde Excel</li>
         <li>Copia de turnos entre empleados</li>
@@ -399,7 +399,7 @@ body.ligero #lienzo{box-shadow:none}
   </div>
   <aside class="notas"><ul>
     <li>Resumir el flujo: entra programación, sale el Excel listo para cargar.</li>
-    <li>Mencionar que es la versión 12: el sistema ha pasado por auditoría del motor de cálculo y pruebas automáticas.</li>
+    <li>Mencionar que es la versión 13: el sistema ha pasado por auditoría del motor de cálculo y pruebas automáticas.</li>
     <li>No profundizar todavía: cada punto se ve en detalle más adelante.</li>
   </ul></aside>
 </section>
@@ -589,7 +589,7 @@ body.ligero #lienzo{box-shadow:none}
     </div>
     <div class="pila">
       <div class="tarjeta entra"><h3>Domingos y festivos</h3><p>Llevan recargo festivo. Lo que pase de medianoche hacia un domingo o festivo cuenta como festivo.</p></div>
-      <div class="tarjeta entra" style="border-left:8px solid var(--festivo)"><h3>Festivo entre semana trabajado</h3><p>Si la semana tiene al menos un día <strong style="color:var(--tinta)">libre</strong>, ese festivo solo lleva recargo: no cuenta para las 42 h. Si no hubo día libre, cuenta y puede ser extra festiva.</p></div>
+      <div class="tarjeta entra" style="border-left:8px solid var(--festivo)"><h3>Festivo entre semana trabajado</h3><p>Sus horas <strong style="color:var(--tinta)">cuentan para las 42 h</strong>, como cualquier día. Dentro de las 42 llevan recargo festivo; las que pasen de 42 son extras festivas.</p></div>
     </div>
   </div>
   <aside class="notas"><ul>
@@ -644,7 +644,7 @@ body.ligero #lienzo{box-shadow:none}
     <li>Semana 1: libre el domingo, Día lunes y martes (el martes 8 es festivo), Noche el miércoles, libre el jueves, Día el viernes y Noche el sábado.</li>
     <li>Semana 2: Día domingo y lunes, Noche martes y miércoles, libre el jueves, Día el viernes, libre el sábado.</li>
     <li>Turno Día: 7 a. m. a 7 p. m. Turno Noche: 7 p. m. a 7 a. m. Con 30 minutos de alimentación, cada turno vale 11,5 horas.</li>
-    <li>Pregunta para el público: ¿cuántas horas extra creen que tiene? Respuesta en las siguientes diapositivas: 19,5 horas.</li>
+    <li>Pregunta para el público: ¿cuántas horas extra creen que tiene? Respuesta en las siguientes diapositivas: 31 horas.</li>
   </ul></aside>
 </section>
 
@@ -662,7 +662,7 @@ body.ligero #lienzo{box-shadow:none}
     <ol class="vivo-pasos">
       <li><b>Revise la programación</b>Las dos semanas ya están puestas. Puede cambiar cualquier día.</li>
       <li><b>Ver resultados de Ana María Pérez</b>Botón azul debajo de las semanas.</li>
-      <li><b>Liquidación de Pago</b>Tercera pestaña: total $ 558.414.</li>
+      <li><b>Liquidación de Pago</b>Tercera pestaña: total $ 687.647.</li>
       <li><b>Exportar resultados</b>Descarga el Excel real del caso.</li>
     </ol>
   </div>
@@ -686,7 +686,7 @@ body.ligero #lienzo{box-shadow:none}
       <div class="guia-paso" aria-live="polite"></div>
       <div class="guia-linea"></div>
       <div class="guia-tope">
-        <div class="guia-tope-cab"><span>Horas que cuentan para el tope</span><b class="mono guia-tope-txt">0 de 42</b></div>
+        <div class="guia-tope-cab"><span>Horas que cuentan para el tope</span><b class="mono guia-tope-txt" style="white-space:nowrap">0 de 42</b></div>
         <div class="tanque"><div class="lleno"></div><div class="extra"></div><div class="marca42"></div></div>
       </div>
     </div>
@@ -694,7 +694,7 @@ body.ligero #lienzo{box-shadow:none}
   <aside class="notas"><ul>
     <li>Esta es la tabla "Resultados Semanales" del sistema, con sus mismos colores. Avance con "Siguiente paso" o la flecha abajo.</li>
     <li>La barra de la derecha muestra cuántas horas llevan sumadas hacia las 42. Cuando se llena, lo que sigue es extra.</li>
-    <li>Claves de la semana 1: el festivo del martes no suma al tope porque hubo días libres, y el tope se completa el domingo a las 3:00 a. m., dentro del turno Noche del sábado.</li>
+    <li>Claves de la semana 1: el festivo del martes suma al tope como cualquier día, y las 42 horas se completan el viernes a las 3:00 p. m. Desde ahí todo es extra, incluido el turno Noche del sábado.</li>
   </ul></aside>
 </section>
 
@@ -710,13 +710,13 @@ body.ligero #lienzo{box-shadow:none}
       <div class="guia-paso" aria-live="polite"></div>
       <div class="guia-linea"></div>
       <div class="guia-tope">
-        <div class="guia-tope-cab"><span>Horas que cuentan para el tope</span><b class="mono guia-tope-txt">0 de 42</b></div>
+        <div class="guia-tope-cab"><span>Horas que cuentan para el tope</span><b class="mono guia-tope-txt" style="white-space:nowrap">0 de 42</b></div>
         <div class="tanque"><div class="lleno"></div><div class="extra"></div><div class="marca42"></div></div>
       </div>
     </div>
   </div>
   <aside class="notas"><ul>
-    <li>Semana 2: el domingo trabajado sí suma al tope (no es festivo entre semana).</li>
+    <li>Semana 2: el domingo trabajado también suma al tope, igual que el festivo de la semana 1.</li>
     <li>El tope se completa el jueves a las 3:00 a. m., durante el turno Noche del miércoles. Desde ahí todo es extra: 3 h extra nocturnas, 1 h extra diurna y el viernes completo (11,5 h extra diurnas).</li>
     <li>Total de la semana: 15,5 h extra (57,5 − 42).</li>
   </ul></aside>
@@ -729,25 +729,24 @@ body.ligero #lienzo{box-shadow:none}
   <div class="cols c2b" style="gap:56px">
     <table class="entra">
       <tr><th>Concepto</th><th class="num">Horas</th><th class="num">Valor hora</th><th class="num">Subtotal</th></tr>
-      <tr><td><i class="punto" style="background:var(--c-rn)"></i>Recargo nocturno 35 %</td><td class="num">33</td><td class="num">2.918</td><td class="num" data-contar="96300" data-formato="pesos">$ 96.300</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-rn)"></i>Recargo nocturno 35 %</td><td class="num">28,5</td><td class="num">2.918</td><td class="num" data-contar="83168" data-formato="pesos">$ 83.168</td></tr>
       <tr><td><i class="punto" style="background:var(--c-rf)"></i>Recargo festivo 90 %</td><td class="num">23</td><td class="num">7.504</td><td class="num" data-contar="172589" data-formato="pesos">$ 172.589</td></tr>
-      <tr><td><i class="punto" style="background:var(--c-rfn)"></i>Recargo festivo nocturno 125 %</td><td class="num">3</td><td class="num">10.422</td><td class="num" data-contar="31266" data-formato="pesos">$ 31.266</td></tr>
-      <tr><td><i class="punto" style="background:var(--c-ed)"></i>Extra diurna 25 %</td><td class="num">12,5</td><td class="num">10.422</td><td class="num" data-contar="130276" data-formato="pesos">$ 130.276</td></tr>
-      <tr><td><i class="punto" style="background:var(--c-en)"></i>Extra nocturna 75 %</td><td class="num">3</td><td class="num">14.591</td><td class="num" data-contar="43773" data-formato="pesos">$ 43.773</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-ed)"></i>Extra diurna 25 %</td><td class="num">16,5</td><td class="num">10.422</td><td class="num" data-contar="171964" data-formato="pesos">$ 171.964</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-en)"></i>Extra nocturna 75 %</td><td class="num">7,5</td><td class="num">14.591</td><td class="num" data-contar="109432" data-formato="pesos">$ 109.432</td></tr>
       <tr><td><i class="punto" style="background:var(--c-efd)"></i>Extra festiva diurna 115 %</td><td class="num">1</td><td class="num">17.926</td><td class="num" data-contar="17926" data-formato="pesos">$ 17.926</td></tr>
-      <tr><td><i class="punto" style="background:var(--c-efn)"></i>Extra festiva nocturna 165 %</td><td class="num">3</td><td class="num">22.095</td><td class="num" data-contar="66284" data-formato="pesos">$ 66.284</td></tr>
-      <tr class="total"><td>Total recargos y extras</td><td class="num">78,5</td><td></td><td class="num" data-contar="558414" data-formato="pesos">$ 558.414</td></tr>
+      <tr><td><i class="punto" style="background:var(--c-efn)"></i>Extra festiva nocturna 165 %</td><td class="num">6</td><td class="num">22.095</td><td class="num" data-contar="132569" data-formato="pesos">$ 132.569</td></tr>
+      <tr class="total"><td>Total recargos y extras</td><td class="num">82,5</td><td></td><td class="num" data-contar="687647" data-formato="pesos">$ 687.647</td></tr>
     </table>
     <div class="pila entra">
       <div class="tarjeta"><h3><span data-contar="115">115</span> h trabajadas</h3><p>10 turnos de 11,5 h en dos semanas.</p></div>
-      <div class="tarjeta"><h3><span data-contar="19.5" data-dec="1">19,5</span> h extra</h3><p>4 h en la semana 1 y 15,5 h en la semana 2. Cada una con su tipo según la hora exacta en que ocurrió.</p></div>
-      <div class="tarjeta"><h3><span data-contar="59">59</span> h con recargo</h3><p>Nocturnas, festivas y festivas nocturnas dentro de la jornada ordinaria.</p></div>
+      <div class="tarjeta"><h3><span data-contar="31">31</span> h extra</h3><p>15,5 h en la semana 1 y 15,5 h en la semana 2. Cada una con su tipo según la hora exacta en que ocurrió.</p></div>
+      <div class="tarjeta"><h3><span data-contar="51.5" data-dec="1">51,5</span> h con recargo</h3><p>Nocturnas y festivas dentro de la jornada ordinaria.</p></div>
     </div>
   </div>
   <aside class="notas"><ul>
     <li>Estos valores son los mismos que muestra la pestaña Liquidación de Pago y la hoja del Excel.</li>
-    <li>Invitar a nómina a verificar a mano una o dos líneas, por ejemplo: 3 h × $ 22.095 = $ 66.284.</li>
-    <li>El total de horas de la tabla (78,5) suma recargos y extras; las horas ordinarias diurnas no generan pago adicional.</li>
+    <li>Invitar a nómina a verificar a mano una o dos líneas, por ejemplo: 6 h × $ 22.095 = $ 132.569 (el sistema usa el valor de la hora con decimales).</li>
+    <li>El total de horas de la tabla (82,5) suma recargos y extras; las horas ordinarias diurnas no generan pago adicional.</li>
   </ul></aside>
 </section>
 
@@ -789,7 +788,7 @@ body.ligero #lienzo{box-shadow:none}
       <p style="margin-top:12px;font-size:20px">Se pagan 18 extras, no 36. En el Excel esos días salen como "En período: No".</p>
     </div>
     <div class="pila">
-      <div class="tarjeta entra"><h3>Festivo con día libre en la semana</h3><p>Domingo libre, lunes festivo (10 h) y martes a sábado de 10 h: el festivo lleva recargo y no cuenta. <strong style="color:var(--tinta)">Extras: 8 h</strong> (50 − 42).</p></div>
+      <div class="tarjeta entra"><h3>Festivo trabajado entre semana</h3><p>Domingo libre, lunes festivo (10 h) y martes a sábado de 10 h: el festivo lleva recargo y también cuenta. <strong style="color:var(--tinta)">Extras: 18 h</strong> (60 − 42).</p></div>
       <div class="tarjeta entra"><h3>Domingo trabajado sin ningún día libre</h3><p>Las horas de ese domingo se pagan como extras festivas.</p></div>
       <div class="tarjeta entra"><h3>Turno sábado → domingo</h3><p>La parte posterior a la medianoche cuenta como festiva.</p></div>
     </div>
@@ -987,30 +986,30 @@ body.ligero #lienzo{box-shadow:none}
   const CASO = [
     {
       titulo: "Semana 1 (6/12/2026 - 12/12/2026)",
-      extraTope: "• Festivo con solo recargo: 11.50h • Cubren la jornada: 0.00h",
+      extraTope: "• Cubren la jornada: 0.00h",
       filas: [
         { dia: "Domingo", f: "6/12/2026", t: "C", fest: true, v: [0, 0, 0, 0, 0, 0, 0, 0] },
         { dia: "Lunes", f: "7/12/2026", t: "D", v: [11.5, 0, 0, 0, 0, 0, 0, 0] },
         { dia: "Martes", f: "8/12/2026", t: "D", fest: true, v: [0, 0, 11.5, 0, 0, 0, 0, 0] },
         { dia: "Miércoles", f: "9/12/2026", t: "N", v: [1, 10.5, 0, 0, 0, 0, 0, 0] },
         { dia: "Jueves", f: "10/12/2026", t: "C", v: [0, 0, 0, 0, 0, 0, 0, 0] },
-        { dia: "Viernes", f: "11/12/2026", t: "D", v: [11.5, 0, 0, 0, 0, 0, 0, 0] },
-        { dia: "Sábado", f: "12/12/2026", t: "N", v: [0, 4.5, 0, 3, 0, 0, 1, 3] },
+        { dia: "Viernes", f: "11/12/2026", t: "D", v: [7.5, 0, 0, 0, 4, 0, 0, 0] },
+        { dia: "Sábado", f: "12/12/2026", t: "N", v: [0, 0, 0, 0, 0, 4.5, 1, 6] },
       ],
       pasos: [
         { etq: "Semana 1", titulo: "6 al 12 de diciembre", texto: "Vamos <b>día por día</b>, como lo hace el sistema. La barra de abajo muestra cuántas horas llevan sumadas hacia las <b>42 de la semana</b>. Lo que pase de 42 es extra.", cuenta: 0 },
-        { filas: [0], etq: "Domingo 6", titulo: "Libre", texto: "No trabaja. Como la semana tiene <b>al menos un día libre</b>, el festivo del martes solo tendrá recargo y no sumará al tope.", cuenta: 0 },
+        { filas: [0], etq: "Domingo 6", titulo: "Libre", texto: "No trabaja: el domingo es su día de descanso y no suma horas. La barra sigue en cero.", cuenta: 0 },
         { filas: [1], celdas: [[1, 0]], etq: "Lunes 7 · Día", titulo: "11,5 h ordinarias", texto: "De 7:00 a 7:30 a. m. es alimentación. De 7:30 a. m. a 7:00 p. m. son <b>11,5 h ordinarias</b>: de día, sin recargo.", cuenta: 11.5,
           linea: { inicio: 7, tramos: [[0.5, "alim"], [11.5, "ord", "Ordinarias"]] } },
-        { filas: [2], celdas: [[2, 2]], etq: "Martes 8 · Día · Festivo", titulo: "11,5 h festivas", texto: "Trabaja en festivo: <b>11,5 h festivas</b>, con recargo del 90 %. Como la semana tuvo día libre, <b>no suman al tope</b>: la barra no se mueve.", cuenta: 11.5,
+        { filas: [2], celdas: [[2, 2]], etq: "Martes 8 · Día · Festivo", titulo: "11,5 h festivas", texto: "Trabaja en festivo: <b>11,5 h festivas</b>, con recargo del 90 %. Son horas trabajadas, así que <b>también suman al tope</b>.", cuenta: 23,
           linea: { inicio: 7, tramos: [[0.5, "alim"], [11.5, "fest", "Festivas"]] } },
-        { filas: [3], celdas: [[3, 0], [3, 1]], etq: "Miércoles 9 · Noche", titulo: "10,5 nocturnas + 1 ordinaria", texto: "De 7:30 p. m. a 6:00 a. m.: <b>10,5 h nocturnas</b> (recargo 35 %). De 6:00 a 7:00 a. m. ya es de día: <b>1 h ordinaria</b>.", cuenta: 23,
+        { filas: [3], celdas: [[3, 0], [3, 1]], etq: "Miércoles 9 · Noche", titulo: "10,5 nocturnas + 1 ordinaria", texto: "De 7:30 p. m. a 6:00 a. m.: <b>10,5 h nocturnas</b> (recargo 35 %). De 6:00 a 7:00 a. m. ya es de día: <b>1 h ordinaria</b>. Faltan <b>7,5 h</b> para las 42.", cuenta: 34.5,
           linea: { inicio: 19, tramos: [[0.5, "alim"], [10.5, "noc", "Nocturnas"], [1, "ord", "Ord."]] } },
-        { filas: [4, 5], celdas: [[5, 0]], etq: "Jueves libre · Viernes 11 · Día", titulo: "Van 34,5 horas", texto: "El viernes suma otras <b>11,5 h ordinarias</b>. Faltan <b>7,5 h</b> para llegar a las 42.", cuenta: 34.5,
-          linea: { inicio: 7, tramos: [[0.5, "alim"], [11.5, "ord", "Ordinarias"]] } },
-        { filas: [6], celdas: [[6, 1], [6, 3], [6, 6], [6, 7]], etq: "Sábado 12 · Noche", titulo: "Aquí se completan las 42 h", texto: "7:30 p. m. a 12:00: <b>4,5 h nocturnas</b> (van 39). A las 12:00 ya es domingo: <b>3 h nocturnas festivas</b> completan las 42 h a las <b>3:00 a. m.</b> Desde ahí todo es extra: <b>3 h extra nocturnas festivas</b> y <b>1 h extra festiva</b>.", cuenta: 46,
-          linea: { inicio: 19, tope: 3, tramos: [[0.5, "alim"], [4.5, "noc", "Noct."], [3, "nfest", "Noc. fest."], [3, "enfest", "Extra"], [1, "efest", "Ext."]] } },
-        { total: true, celdas: [[7, 6], [7, 7]], etq: "Total semana 1", titulo: "4 h extra", texto: "57,5 h trabajadas. <b>4 h extra</b>: 1 festiva y 3 nocturnas festivas. El festivo del martes dejó 11,5 h de recargo, pero ninguna extra.", cuenta: 46 },
+        { filas: [4, 5], celdas: [[5, 0], [5, 4]], etq: "Jueves libre · Viernes 11 · Día", titulo: "Aquí se completan las 42 h", texto: "De 7:30 a. m. a 3:00 p. m.: <b>7,5 h ordinarias</b> completan las 42 h. De 3:00 a 7:00 p. m. todo es extra: <b>4 h extra ordinarias</b>.", cuenta: 46,
+          linea: { inicio: 7, tope: 15, tramos: [[0.5, "alim"], [7.5, "ord", "Ordinarias"], [4, "eord", "Extra ord."]] } },
+        { filas: [6], celdas: [[6, 5], [6, 6], [6, 7]], etq: "Sábado 12 · Noche", titulo: "Todo el turno es extra", texto: "7:30 p. m. a 12:00: <b>4,5 h extra nocturnas</b>. A las 12:00 ya es domingo: hasta las 6:00 a. m. son <b>6 h extra nocturnas festivas</b>, y de 6:00 a 7:00 a. m., <b>1 h extra festiva</b>.", cuenta: 57.5,
+          linea: { inicio: 19, tramos: [[0.5, "alim"], [4.5, "enoc", "Extra noc."], [6, "enfest", "Extra noc. fest."], [1, "efest", "Ext."]] } },
+        { total: true, celdas: [[7, 4], [7, 5], [7, 6], [7, 7]], etq: "Total semana 1", titulo: "15,5 h extra", texto: "57,5 h trabajadas − 42 = <b>15,5 h extra</b>: 4 diurnas, 4,5 nocturnas, 1 festiva y 6 nocturnas festivas.", cuenta: 57.5 },
       ],
     },
     {
@@ -1027,14 +1026,14 @@ body.ligero #lienzo{box-shadow:none}
       ],
       pasos: [
         { etq: "Semana 2", titulo: "13 al 19 de diciembre", texto: "Mismos turnos de 11,5 h, en otro orden. El acumulado vuelve a <b>cero</b>: cada semana empieza el domingo.", cuenta: 0 },
-        { filas: [0], celdas: [[0, 2]], etq: "Domingo 13 · Día", titulo: "11,5 h festivas que sí suman", texto: "Trabajar el domingo da <b>11,5 h festivas</b> (recargo 90 %). A diferencia del festivo entre semana, el domingo <b>sí suma al tope</b>.", cuenta: 11.5,
+        { filas: [0], celdas: [[0, 2]], etq: "Domingo 13 · Día", titulo: "11,5 h festivas", texto: "Trabajar el domingo da <b>11,5 h festivas</b> (recargo 90 %). Igual que cualquier festivo trabajado, <b>suman al tope</b>.", cuenta: 11.5,
           linea: { inicio: 7, tramos: [[0.5, "alim"], [11.5, "fest", "Festivas"]] } },
         { filas: [1, 2], celdas: [[1, 0], [2, 0], [2, 1]], etq: "Lunes 14 · Día · Martes 15 · Noche", titulo: "Van 34,5 horas", texto: "Lunes: <b>11,5 h ordinarias</b>. Martes en la noche: <b>10,5 h nocturnas</b> y <b>1 h ordinaria</b>. Faltan 7,5 h para las 42.", cuenta: 34.5 },
         { filas: [3], celdas: [[3, 1], [3, 4], [3, 5]], etq: "Miércoles 16 · Noche", titulo: "Aquí se completan las 42 h", texto: "De 7:30 p. m. a 3:00 a. m.: <b>7,5 h nocturnas</b> completan las 42 h. De 3:00 a 6:00 a. m.: <b>3 h extra nocturnas</b>. De 6:00 a 7:00 a. m.: <b>1 h extra ordinaria</b>.", cuenta: 46,
           linea: { inicio: 19, tope: 3, tramos: [[0.5, "alim"], [7.5, "noc", "Nocturnas"], [3, "enoc", "Extra noc."], [1, "eord", "Ext."]] } },
         { filas: [4, 5], celdas: [[5, 4]], etq: "Jueves libre · Viernes 18 · Día", titulo: "Todo el turno es extra", texto: "Como ya pasó el tope, las 11,5 h del viernes son <b>extras ordinarias</b> (diurnas, 25 % más la hora).", cuenta: 57.5,
           linea: { inicio: 7, tramos: [[0.5, "alim"], [11.5, "eord", "Extra ordinaria"]] } },
-        { total: true, celdas: [[7, 4], [7, 5]], etq: "Total semana 2", titulo: "15,5 h extra", texto: "57,5 h trabajadas − 42 = <b>15,5 h extra</b>: 12,5 diurnas y 3 nocturnas. Sumadas a la semana 1: <b>19,5 h extra</b> en el período.", cuenta: 57.5 },
+        { total: true, celdas: [[7, 4], [7, 5]], etq: "Total semana 2", titulo: "15,5 h extra", texto: "57,5 h trabajadas − 42 = <b>15,5 h extra</b>: 12,5 diurnas y 3 nocturnas. Sumadas a la semana 1: <b>31 h extra</b> en el período.", cuenta: 57.5 },
       ],
     },
   ];

@@ -101,10 +101,6 @@ class PantallaDeResultados {
       const indicadorReconocidas = partesReconocidas.length
         ? ` <span class="tope-equivalentes tope-reconocidas" title="Horas de conceptos que se informan; no son horas trabajadas">• Conceptos: ${partesReconocidas.join(" · ")}</span>`
         : "";
-      const festivoSinExtras = semana.turnos.reduce((s, t) => s + (t.horasFestivoSinExtras || 0), 0);
-      const indicadorFestivo = festivoSinExtras > 0
-        ? ` <span class="tope-equivalentes" title="Semana con día libre: las horas del festivo solo llevan recargo festivo y no cuentan para las extras">• Festivo con solo recargo: ${festivoSinExtras.toFixed(2)}h</span>`
-        : "";
 
       const indicadorNegativo = horasEquivalentesNegativas > 0
         ? ` <span class="tope-equivalentes tope-negativo" title="Ausencias descuentan del acumulado semanal">• Ausencias: −${horasEquivalentesNegativas.toFixed(2)}h</span>`
@@ -126,7 +122,7 @@ class PantallaDeResultados {
         <p class="tope-horas">Tope de horas para esta semana: ${
           semana.horasMaximas
         } horas
-        ${indicadorReconocidas}${indicadorFestivo}
+        ${indicadorReconocidas}
         <span class="tope-equivalentes" title="${tooltipEquivalentes.replace(/"/g, "&quot;")}">• Cubren la jornada: ${horasEquivalentesTope.toFixed(2)}h${detalleVisible}</span>${indicadorNegativo}${indicadorTopeAjuste}${indicadorFueraPeriodo}
         </p>
         <div class="tabla-contenedor">
